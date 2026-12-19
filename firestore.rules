@@ -1,0 +1,65 @@
+// ⚠️  Firestore rules are PROJECT-WIDE and publishing REPLACES the whole ruleset.
+// This project (thrift-store-16ada) is shared with the thrift-store app and
+// CS Dashboard. Do NOT paste this file in as-is: open Firebase Console →
+// Firestore → Rules and add ONLY the `card_*` block below next to the rules
+// already there.
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ⬇️  KEEP YOUR EXISTING RULES HERE (thrift-store + cs_* collections)
+
+
+    // -------------------------------------------------------------------
+    // ⬇️  Card: copy from here down
+    // -------------------------------------------------------------------
+
+    function cardSignedIn() { return request.auth != null; }
+    function cardIsOwner(uid) { return cardSignedIn() && request.auth.uid == uid; }
+
+    // Account record. Only its owner reads or writes it.
+    match /card_users/{uid} {
+      allow read, create, update: if cardIsOwner(uid);
+      allow delete: if false;
+    }
+
+    // Handle → uid. Anyone can look one up (that's how a tap finds a page);
+    // you can only claim a handle for yourself, and only release your own.
+    match /card_slugs/{slug} {
+      allow read: if true;
+      allow create: if cardSignedIn()
+        && request.resource.data.uid == request.auth.uid
+        && slug.matches('^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$');
+      allow update: if false;
+      allow delete: if cardSignedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // The page itself. Public once published; only the owner edits it.
+    match /card_profiles/{uid} {
+      allow read: if resource.data.published == true || cardIsOwner(uid);
+      allow create, update: if cardIsOwner(uid) && request.resource.data.uid == uid;
+      allow delete: if cardIsOwner(uid);
+    }
+
+    // "Connect" form submissions. Visitors may only add; the owner reads/deletes.
+    match /card_leads/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['ownerUid', 'name', 'phone', 'email', 'note', 'createdAt'])
+        && request.resource.data.ownerUid is string
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.note is string && request.resource.data.note.size() <= 500;
+      allow read, delete: if cardSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow update: if false;
+    }
+
+    // Page views / link clicks / contact saves. Append-only; owner reads.
+    match /card_events/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['ownerUid', 'type', 'target', 'source', 'at'])
+        && request.resource.data.type in ['view', 'click', 'save', 'lead']
+        && request.resource.data.target is string && request.resource.data.target.size() <= 120;
+      allow read: if cardSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+  }
+}

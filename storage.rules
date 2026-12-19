@@ -1,0 +1,24 @@
+// ⚠️  Storage rules are BUCKET-WIDE and publishing REPLACES the whole ruleset.
+// Open Firebase Console → Storage → Rules and add ONLY the `card/` match block
+// below next to whatever is already there.
+
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // ⬇️  KEEP YOUR EXISTING RULES HERE
+
+
+    // ⬇️  Card: copy from here down
+    // Everything a Card page shows is public; only the owner uploads to their folder.
+    match /card/{uid}/{file} {
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*|application/pdf');
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
