@@ -1,0 +1,65 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Loader2 } from 'lucide-react';
+import AuthShell from '@/components/AuthShell';
+import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+
+export default function LoginPage() {
+  const { login, user } = useAuth();
+  const router = useRouter();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (user) router.replace('/dashboard');
+  }, [user, router]);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await login(email, password);
+      router.push('/dashboard');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Sign-in failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const forgot = async () => {
+    if (!email) return setError('Enter your email first');
+    const r = await api.forgot(email).catch((e) => ({ message: e.message }));
+    setInfo(r.message);
+  };
+
+  return (
+    <AuthShell title="Welcome back" subtitle="Sign in to edit your page.">
+      <form onSubmit={submit} className="space-y-4">
+        <input className="input" type="email" placeholder="Email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input className="input" type="password" placeholder="Password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        {error && <p className="text-sm text-red-400">{error}</p>}
+        {info && <p className="text-sm text-emerald-400">{info}</p>}
+        <button className="btn-gold w-full" disabled={busy}>
+          {busy ? <Loader2 size={15} className="animate-spin" /> : 'Sign in'}
+        </button>
+        <div className="flex justify-between text-xs text-stone-500">
+          <button type="button" onClick={forgot} className="hover:text-stone-300">
+            Forgot password?
+          </button>
+          <Link href="/signup" className="hover:text-gold">
+            Create an account →
+          </Link>
+        </div>
+      </form>
+    </AuthShell>
+  );
+}

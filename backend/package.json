@@ -1,0 +1,22 @@
+{
+  "name": "card-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Card API: NFC profile pages, auth, leads, analytics, uploads",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "seed:demo": "node scripts/seed-demo.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2"
+  }
+}

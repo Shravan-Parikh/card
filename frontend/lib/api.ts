@@ -1,0 +1,122 @@
+import type { Lead, Profile, Stats, User } from './types';
+
+export const API_BASE = process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:4000/api';
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
+
+const TOKEN_KEY = 'card_token';
+const REFRESH_KEY = 'card_refresh';
+
+const ls = () => (typeof window === 'undefined' ? null : window.localStorage);
+
+export const getToken = () => ls()?.getItem(TOKEN_KEY) ?? null;
+const getRefreshToken = () => ls()?.getItem(REFRESH_KEY) ?? null;
+
+export function setSession(s: { token: string; refreshToken?: string }) {
+  ls()?.setItem(TOKEN_KEY, s.token);
+  if (s.refreshToken) ls()?.setItem(REFRESH_KEY, s.refreshToken);
+}
+
+export function clearSession() {
+  ls()?.removeItem(TOKEN_KEY);
+  ls()?.removeItem(REFRESH_KEY);
+}
+
+export class ApiError extends Error {
+  constructor(message: string, public status: number) {
+    super(message);
+  }
+}
+
+/** ID tokens last an hour; on a 401, swap the refresh token once and replay. */
+let refreshing: Promise<string | null> | null = null;
+function refreshSession(): Promise<string | null> {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) return Promise.resolve(null);
+  refreshing ??= fetch(`${API_BASE}/auth/refresh`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refreshToken }),
+  })
+    .then(async (res) => {
+      if (!res.ok) {
+        clearSession();
+        return null;
+      }
+      const data = await res.json();
+      setSession(data);
+      return data.token as string;
+    })
+    .catch(() => null)
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+async function send(path: string, init: RequestInit, token: string | null) {
+  const headers = new Headers(init.headers);
+  if (!headers.has('Content-Type') && !(init.body instanceof Blob)) headers.set('Content-Type', 'application/json');
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  return fetch(`${API_BASE}${path}`, { ...init, headers });
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let res = await send(path, init, getToken());
+  if (res.status === 401 && getRefreshToken()) {
+    const fresh = await refreshSession();
+    if (fresh) res = await send(path, init, fresh);
+  }
+  if (res.status === 204) return {} as T;
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : {};
+  if (!res.ok) throw new ApiError(data.error || `Request failed (${res.status})`, res.status);
+  return data as T;
+}
+
+type Session = { token: string; refreshToken: string; user: User };
+
+export const api = {
+  register: (body: { name: string; email: string; password: string; slug: string }) =>
+    request<Session>('/auth/register', { method: 'POST', body: JSON.stringify(body) }),
+  login: (email: string, password: string) =>
+    request<Session>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  forgot: (email: string) =>
+    request<{ message: string }>('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
+  me: () => request<{ user: User }>('/auth/me'),
+  slugAvailable: (slug: string) =>
+    request<{ available: boolean; reason: string | null }>(`/slugs/${encodeURIComponent(slug)}`),
+
+  myProfile: () => request<{ profile: Profile | null }>('/me/profile'),
+  saveProfile: (profile: Profile) =>
+    request<{ profile: Profile }>('/me/profile', { method: 'PUT', body: JSON.stringify({ profile }) }),
+  setSlug: (slug: string) => request<{ slug: string }>('/me/slug', { method: 'PUT', body: JSON.stringify({ slug }) }),
+  upload: (blob: Blob, kind: string) =>
+    request<{ url: string }>(`/me/uploads?kind=${kind}`, {
+      method: 'POST',
+      body: blob,
+      headers: { 'Content-Type': blob.type },
+    }),
+  leads: () => request<{ leads: Lead[] }>('/me/leads'),
+  deleteLead: (id: string) => request<{ ok: boolean }>(`/me/leads/${id}`, { method: 'DELETE' }),
+  stats: (days = 30) => request<Stats>(`/me/stats?days=${days}`),
+
+  // Public (no token needed)
+  submitLead: (slug: string, body: { name: string; phone: string; email: string; note: string }) =>
+    request<{ ok: boolean }>(`/public/${slug}/leads`, { method: 'POST', body: JSON.stringify(body) }),
+};
+
+/** Fire-and-forget analytics beacon. Never blocks navigation. */
+export function track(slug: string, type: 'view' | 'click', target = '', source = 'link') {
+  try {
+    const body = JSON.stringify({ type, target, source });
+    const url = `${API_BASE}/public/${slug}/events`;
+    fetch(url, { method: 'POST', body, headers: { 'Content-Type': 'application/json' }, keepalive: true }).catch(
+      () => {},
+    );
+  } catch {
+    /* analytics must never break the page */
+  }
+}
+
+export const vcardUrl = (slug: string) => `${API_BASE}/public/${slug}/vcard?origin=${encodeURIComponent(SITE_URL)}`;
+export const profileUrl = (slug: string) => `${SITE_URL}/${slug}`;

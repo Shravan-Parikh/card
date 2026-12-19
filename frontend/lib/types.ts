@@ -1,0 +1,90 @@
+export type SectionType =
+  | 'about'
+  | 'banner'
+  | 'social'
+  | 'products'
+  | 'videos'
+  | 'gallery'
+  | 'links'
+  | 'buttons'
+  | 'leadCapture'
+  | 'contact';
+
+export type Layout = 'stack' | 'slider' | 'grid2' | 'grid3' | 'grid4';
+export type ButtonShape = 'square' | 'rounded' | 'pill';
+export type FontKey = 'inter' | 'playfair' | 'grotesk' | 'cormorant' | 'dmsans' | 'manrope';
+
+export interface SocialItem { id: string; network: string; value: string }
+export interface ProductItem { id: string; title: string; price: string; description: string; imageUrl: string; link: string }
+export interface VideoItem { id: string; title: string; url: string }
+export interface GalleryItem { id: string; imageUrl: string; caption: string }
+export interface LinkItem { id: string; title: string; url: string; kind: 'link' | 'file' }
+export interface ButtonItem { id: string; label: string; url: string; icon: string }
+
+export type AnyItem = SocialItem | ProductItem | VideoItem | GalleryItem | LinkItem | ButtonItem;
+
+export interface Section {
+  id: string;
+  type: SectionType;
+  enabled: boolean;
+  title: string;
+  layout: Layout;
+  items: AnyItem[];
+  text?: string;
+  imageUrl?: string;
+  link?: string;
+}
+
+export interface Theme {
+  preset: string;
+  bg: string;
+  surface: string;
+  text: string;
+  muted: string;
+  accent: string;
+  accentText: string;
+  font: FontKey;
+  buttonShape: ButtonShape;
+}
+
+export interface Profile {
+  slug: string;
+  published: boolean;
+  name: string;
+  headline: string;
+  company: string;
+  location: string;
+  avatarUrl: string;
+  coverUrl: string;
+  phone: string;
+  email: string;
+  website: string;
+  address: string;
+  theme: Theme;
+  sections: Section[];
+  updatedAt?: string;
+}
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  slug: string;
+}
+
+export interface Lead {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  note: string;
+  createdAt: string;
+}
+
+export interface Stats {
+  days: number;
+  totals: { view: number; click: number; save: number; lead: number };
+  sources: { nfc: number; qr: number; link: number };
+  series: { day: string; view: number; click: number }[];
+  topLinks: { target: string; count: number }[];
+}
