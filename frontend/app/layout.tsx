@@ -1,14 +1,11 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter, Playfair_Display, Space_Grotesk, Cormorant_Garamond, DM_Sans, Manrope } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '@/lib/auth';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
-const playfair = Playfair_Display({ subsets: ['latin'], variable: '--font-playfair' });
-const grotesk = Space_Grotesk({ subsets: ['latin'], variable: '--font-grotesk' });
-const cormorant = Cormorant_Garamond({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-cormorant' });
-const dmsans = DM_Sans({ subsets: ['latin'], variable: '--font-dmsans' });
-const manrope = Manrope({ subsets: ['latin'], variable: '--font-manrope' });
+// Fonts load from Google Fonts in the browser rather than at build time, so the
+// container build doesn't depend on reaching fonts.googleapis.com.
+const FONT_CSS =
+  'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap';
 
 export const metadata: Metadata = {
   title: 'Card — Your page, one tap away',
@@ -18,9 +15,14 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: '#0b0b0c', width: 'device-width', initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const fonts = [inter, playfair, grotesk, cormorant, dmsans, manrope].map((f) => f.variable).join(' ');
   return (
-    <html lang="en" className={fonts}>
+    <html lang="en">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+        <link rel="stylesheet" href={FONT_CSS} />
+      </head>
       <body>
         <AuthProvider>{children}</AuthProvider>
       </body>

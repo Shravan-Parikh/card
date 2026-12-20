@@ -210,6 +210,6 @@ export function sanitiseProfile(input = {}) {
 
 /** What a visitor's browser receives: the page content, without the account id. */
 export function publicProfile(p) {
-  const { uid, createdAt, ...rest } = p;
+  const { uid, id, createdAt, ...rest } = p;
   return { ...rest, sections: (p.sections || []).filter((s) => s.enabled) };
 }

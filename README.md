@@ -58,8 +58,22 @@ In the dashboard, open **Card & QR** and copy the "Write this to the NFC chip" l
 
 ## Deploy
 
-- **Backend**: `backend/Dockerfile` → Cloud Run (same as CS Dashboard). Env: `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`, `CORS_ORIGIN`.
-- **Frontend**: Vercel. Env: `NEXT_PUBLIC_API_BASE`, `NEXT_PUBLIC_SITE_URL`.
+Both run on Cloud Run in `thrift-store-16ada`, region `asia-south1` (same as the JV app):
+
+| Service | URL |
+| --- | --- |
+| `card-web` | https://card-web-185566486197.asia-south1.run.app |
+| `card-api` | https://card-api-185566486197.asia-south1.run.app |
+
+```bash
+# API — env: FIREBASE_API_KEY, FIREBASE_PROJECT_ID, FIREBASE_STORAGE_BUCKET, CORS_ORIGIN
+cd backend && gcloud run deploy card-api --source . --region asia-south1 --allow-unauthenticated
+
+# Site — NEXT_PUBLIC_* are baked in at build time from frontend/.env.production
+cd frontend && gcloud run deploy card-web --source . --region asia-south1 --allow-unauthenticated
+```
+
+`CORS_ORIGIN` on `card-api` must list the site's origin. If you add a custom domain, add it there and update `NEXT_PUBLIC_SITE_URL` in `.env.production` (that is the link written to NFC cards).
 
 ## Data model
 
