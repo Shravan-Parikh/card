@@ -20,6 +20,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import { Mark, Wordmark } from '@/components/Logo';
 import { api, track, vcardUrl } from '@/lib/api';
 import { embedUrl } from '@/lib/image';
 import { NETWORKS } from '@/lib/networks';
@@ -69,6 +70,7 @@ export default function ProfileView({
   const { theme } = profile;
   const [connectOpen, setConnectOpen] = useState(false);
   const live = mode === 'live';
+  const shape = SHAPES[theme.buttonShape] || SHAPES.rounded;
 
   useEffect(() => {
     if (live && profile.slug) track(profile.slug, 'view', '', source);
@@ -85,7 +87,9 @@ export default function ProfileView({
     '--muted': theme.muted,
     '--accent': theme.accent,
     '--accent-text': theme.accentText,
-    '--radius': SHAPES[theme.buttonShape]?.radius || '14px',
+    '--radius': shape.radius,
+    '--field': shape.field,
+    '--panel': shape.panel,
     fontFamily: FONTS[theme.font]?.css,
     background: theme.bg,
     color: theme.text,
@@ -109,7 +113,7 @@ export default function ProfileView({
             style={{
               backgroundImage: profile.coverUrl
                 ? `linear-gradient(to bottom, transparent 40%, ${theme.bg}), url(${profile.coverUrl})`
-                : `radial-gradient(120% 90% at 20% 0%, ${theme.accent}55, transparent 60%), linear-gradient(${theme.surface}, ${theme.bg})`,
+                : `radial-gradient(120% 90% at 20% 0%, ${theme.accent}30, transparent 60%), linear-gradient(${theme.surface}, ${theme.bg})`,
             }}
           />
           {live && (
@@ -133,10 +137,10 @@ export default function ProfileView({
                 <span style={{ color: theme.accent }}>{initials(profile.name || '?')}</span>
               )}
             </div>
-            <h1 className="mt-4 text-2xl font-semibold tracking-tight">{profile.name || 'Your name'}</h1>
+            <h1 className="mt-4 text-[28px] font-semibold leading-tight tracking-[-0.03em]">{profile.name || 'Your name'}</h1>
             {profile.headline && <p className="mt-1 text-sm" style={{ color: theme.muted }}>{profile.headline}</p>}
             {(profile.company || profile.location) && (
-              <p className="mt-1 text-xs uppercase tracking-[0.18em]" style={{ color: theme.accent }}>
+              <p className="mt-1 text-sm" style={{ color: theme.muted }}>
                 {[profile.company, profile.location].filter(Boolean).join(' · ')}
               </p>
             )}
@@ -153,7 +157,7 @@ export default function ProfileView({
             className="flex items-center justify-center gap-2 whitespace-nowrap px-3 py-3 text-sm font-semibold transition active:scale-[.98]"
             style={{ background: theme.accent, color: theme.accentText, borderRadius: 'var(--radius)' }}
           >
-            <UserPlus size={16} /> Save contact
+            <UserPlus size={16} className="shrink-0" /> Save contact
           </a>
           <button
             onClick={() => setConnectOpen(true)}
@@ -170,11 +174,9 @@ export default function ProfileView({
           ))}
         </div>
 
-        <p className="mt-10 text-center text-[11px] tracking-wide" style={{ color: theme.muted }}>
-          <a href="/" className="opacity-70 hover:opacity-100">
-            Tap. Share. Remembered. — Card
-          </a>
-        </p>
+        <a href="/" aria-label="Made with Supremo" className="mx-auto mt-10 flex w-fit items-center gap-2 p-3" style={{ color: theme.muted }}>
+          <Mark size={18} /> <Wordmark height={14} className="translate-y-[2px]" />
+        </a>
       </div>
 
       {connectOpen && (
@@ -208,10 +210,10 @@ function Card({ title, children, bare }: { title?: string; children: ReactNode; 
   return (
     <section
       className={clsx(!bare && 'p-5')}
-      style={bare ? undefined : { background: 'var(--surface)', borderRadius: 'calc(var(--radius) + 6px)' }}
+      style={bare ? undefined : { background: 'var(--surface)', borderRadius: 'var(--panel)' }}
     >
       {title && (
-        <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.2em]" style={{ color: 'var(--muted)' }}>
+        <h2 className="mb-3 text-sm font-medium" style={{ color: 'var(--muted)' }}>
           {title}
         </h2>
       )}
@@ -266,7 +268,7 @@ function SectionBlock({
           <div
             className="relative flex aspect-[16/7] items-end overflow-hidden bg-cover bg-center p-4"
             style={{
-              borderRadius: 'calc(var(--radius) + 6px)',
+              borderRadius: 'var(--panel)',
               ...(s.imageUrl ? { backgroundImage: `url(${s.imageUrl})` } : { background: 'var(--accent)' }),
             }}
           >
@@ -306,7 +308,7 @@ function SectionBlock({
                   >
                     <Icon size={22} />
                   </span>
-                  <span className="text-[11px]" style={{ color: 'var(--muted)' }}>
+                  <span className="text-xs" style={{ color: 'var(--muted)' }}>
                     {n.label}
                   </span>
                 </a>
@@ -356,7 +358,7 @@ function SectionBlock({
                 {...ext}
                 onClick={() => it.link && onLink(it.title)}
                 className="block h-full overflow-hidden"
-                style={{ background: 'var(--surface)', borderRadius: 'calc(var(--radius) + 6px)' }}
+                style={{ background: 'var(--surface)', borderRadius: 'var(--panel)' }}
               >
                 {it.imageUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -394,7 +396,7 @@ function SectionBlock({
             {items.map((it) => {
               const src = embedUrl(it.url);
               return (
-                <div key={it.id} className="overflow-hidden" style={{ background: 'var(--surface)', borderRadius: 'calc(var(--radius) + 6px)' }}>
+                <div key={it.id} className="overflow-hidden" style={{ background: 'var(--surface)', borderRadius: 'var(--panel)' }}>
                   {src ? (
                     <iframe
                       src={src}
@@ -424,7 +426,7 @@ function SectionBlock({
         <Card title={s.title} bare>
           <Items layout={s.layout}>
             {items.map((it) => (
-              <figure key={it.id} className="overflow-hidden" style={{ borderRadius: 'var(--radius)' }}>
+              <figure key={it.id} className="overflow-hidden" style={{ borderRadius: 'var(--field)' }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={it.imageUrl} alt={it.caption} className="aspect-square w-full object-cover" />
                 {it.caption && (
@@ -537,10 +539,10 @@ function LeadForm({ profile, mode, onDone }: { profile: Profile; mode: Mode; onD
     );
   }
 
-  const field = 'w-full bg-transparent px-4 py-3 text-[15px] outline-none placeholder:opacity-50';
+  const field = 'w-full bg-transparent px-4 py-3 text-base outline-none placeholder:opacity-50';
   const fieldStyle = {
     border: '1px solid color-mix(in srgb, var(--muted) 35%, transparent)',
-    borderRadius: 'var(--radius)',
+    borderRadius: 'var(--field)',
     color: 'var(--text)',
   };
 

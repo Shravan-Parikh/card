@@ -82,8 +82,8 @@ export default function SectionsTab({ profile, onChange }: { profile: Profile; o
 
   return (
     <div className="space-y-2">
-      <p className="mb-4 text-sm text-stone-400">
-        Turn sections on, drag them into order, and open one to edit it. <span className="text-stone-500">Save contact and Connect are always shown under your name.</span>
+      <p className="mb-4 text-sm text-dim">
+        Turn sections on, drag them into order, and open one to edit it. <span className="text-dim">Save contact and Connect are always shown under your name.</span>
       </p>
       {profile.sections.map((s, i) => {
         const meta = META[s.type];
@@ -104,33 +104,33 @@ export default function SectionsTab({ profile, onChange }: { profile: Profile; o
               dragFrom.current = null;
               setDragOver(null);
             }}
-            className={clsx('panel transition', dragOver === i && 'border-gold/60', !s.enabled && 'opacity-70')}
+            className={clsx('panel transition', dragOver === i && 'border-fg/60', !s.enabled && 'opacity-70')}
           >
             <div className="flex items-center gap-3 p-3">
-              <GripVertical size={16} className="shrink-0 cursor-grab text-stone-600" />
-              <span className={clsx('grid h-9 w-9 shrink-0 place-items-center rounded-lg', s.enabled ? 'bg-gold/15 text-gold' : 'bg-white/5 text-stone-500')}>
+              <GripVertical size={16} className="shrink-0 cursor-grab text-dim" />
+              <span className={clsx('grid h-9 w-9 shrink-0 place-items-center rounded-lg', s.enabled ? 'bg-fg text-ground' : 'bg-fg/[0.05] text-dim')}>
                 <Icon size={16} />
               </span>
               <button className="min-w-0 flex-1 text-left" onClick={() => setOpen(isOpen ? null : s.id)}>
                 <p className="truncate text-sm font-medium">{s.title || meta.label}</p>
-                <p className="truncate text-xs text-stone-500">
+                <p className="truncate text-xs text-dim">
                   {meta.label}
                   {s.items.length ? ` · ${s.items.length} item${s.items.length > 1 ? 's' : ''}` : ''}
                 </p>
               </button>
-              <div className="flex items-center gap-1 text-stone-500">
-                <button onClick={() => move(i, i - 1)} className="p-1 hover:text-stone-200" aria-label="Move up">
+              <div className="flex items-center gap-1 text-dim">
+                <button onClick={() => move(i, i - 1)} className="p-1 hover:text-fg" aria-label="Move up">
                   <ChevronUp size={16} />
                 </button>
-                <button onClick={() => move(i, i + 1)} className="p-1 hover:text-stone-200" aria-label="Move down">
+                <button onClick={() => move(i, i + 1)} className="p-1 hover:text-fg" aria-label="Move down">
                   <ChevronDown size={16} />
                 </button>
               </div>
               <Toggle on={s.enabled} onChange={(v) => update(s.id, { enabled: v })} label={`Show ${meta.label}`} />
             </div>
             {isOpen && (
-              <div className="space-y-4 border-t border-white/[0.06] p-4">
-                <p className="text-xs text-stone-500">{meta.hint}</p>
+              <div className="space-y-4 border-t border-fg/15 p-4">
+                <p className="text-xs text-dim">{meta.hint}</p>
                 <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
                   <Field label="Section title">
                     <TextInput value={s.title} onChange={(v) => update(s.id, { title: v })} placeholder={meta.label} />
@@ -171,7 +171,7 @@ function SectionBody({ section: s, update }: { section: Section; update: (p: Par
     );
   }
   if (s.type === 'contact') {
-    return <p className="text-sm text-stone-400">Shows the phone, email, website and address from the Profile tab.</p>;
+    return <p className="text-sm text-dim">Shows the phone, email, website and address from the Profile tab.</p>;
   }
   if (s.type === 'banner') {
     return (
@@ -198,14 +198,14 @@ function ItemList({ section: s, update }: { section: Section; update: (p: Partia
   return (
     <div className="space-y-3">
       {s.items.map((it) => (
-        <div key={it.id} className="relative rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 pr-10">
-          <button onClick={() => remove(it.id)} className="absolute right-3 top-3 text-stone-500 hover:text-red-400" aria-label="Remove">
+        <div key={it.id} className="relative rounded-xl border border-fg/15 bg-fg/[0.05] p-3 pr-10">
+          <button onClick={() => remove(it.id)} className="absolute right-3 top-3 text-dim hover:text-bad" aria-label="Remove">
             <Trash2 size={15} />
           </button>
           <ItemEditor type={s.type} item={it} set={(p) => setItem(it.id, p)} />
         </div>
       ))}
-      <button onClick={add} className="btn-ghost w-full border-dashed">
+      <button onClick={add} className="btn-line w-full border-dashed">
         <Plus size={15} /> Add {s.type === 'social' ? 'a network' : s.type === 'gallery' ? 'a photo' : 'item'}
       </button>
     </div>
@@ -220,7 +220,7 @@ function ItemEditor({ type, item, set }: { type: SectionType; item: AnyItem; set
         <div className="grid gap-2 sm:grid-cols-[150px_1fr]">
           <select className="input" value={it.network} onChange={(e) => set({ network: e.target.value })}>
             {NETWORK_KEYS.map((k) => (
-              <option key={k} value={k} className="bg-ink">
+              <option key={k} value={k} className="bg-panel">
                 {NETWORKS[k].label}
               </option>
             ))}
@@ -273,7 +273,7 @@ function ItemEditor({ type, item, set }: { type: SectionType; item: AnyItem; set
             <TextInput value={it.label} onChange={(v) => set({ label: v })} placeholder="Book a call" />
             <select className="input" value={it.icon} onChange={(e) => set({ icon: e.target.value })}>
               {Object.keys(BUTTON_ICONS).map((k) => (
-                <option key={k} value={k} className="bg-ink">
+                <option key={k} value={k} className="bg-panel">
                   {k}
                 </option>
               ))}
@@ -296,12 +296,12 @@ function LinkEditor({ item: it, set }: { item: LinkItem; set: (p: Partial<LinkIt
       <TextInput value={it.title} onChange={(v) => set({ title: v })} placeholder="Title" />
       <div className="flex gap-2">
         <TextInput value={it.url} onChange={(v) => set({ url: v, kind: 'link' })} placeholder="https://" className="flex-1" />
-        <button type="button" className="btn-ghost shrink-0" onClick={() => input.current?.click()} disabled={busy}>
+        <button type="button" className="btn-line shrink-0" onClick={() => input.current?.click()} disabled={busy}>
           {busy ? <Loader2 size={15} className="animate-spin" /> : <FileText size={15} />} PDF
         </button>
       </div>
-      {it.kind === 'file' && <p className="text-[11px] text-gold">Uploaded file. Visitors can download it.</p>}
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {it.kind === 'file' && <p className="text-xs text-fg">Uploaded file. Visitors can download it.</p>}
+      {error && <p className="text-xs text-bad">{error}</p>}
       <input
         ref={input}
         type="file"

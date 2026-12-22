@@ -1,13 +1,14 @@
 import Link from 'next/link';
+import { Mark } from '@/components/Logo';
 
 export default function NotFound() {
   return (
     <main className="grid min-h-screen place-items-center px-6 text-center">
       <div>
-        <p className="text-xs uppercase tracking-[0.3em] text-gold">404</p>
-        <h1 className="mt-3 font-display text-3xl">No card lives here yet</h1>
-        <p className="mt-2 text-stone-400">This page may be unpublished, or the handle may have changed.</p>
-        <Link href="/" className="btn-gold mt-6">Get your own Card</Link>
+        <Mark size={72} className="mx-auto" />
+        <h1 className="mt-8 text-4xl font-medium tracking-[-0.04em]">There’s no page here</h1>
+        <p className="mt-2 text-dim">It may be hidden, or its link may have changed.</p>
+        <Link href="/" className="btn-solid mt-6">Go to Supremo</Link>
       </div>
     </main>
   );

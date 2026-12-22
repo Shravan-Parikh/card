@@ -22,7 +22,7 @@ export const SECTION_TYPES = [
 export const LAYOUTS = ['stack', 'slider', 'grid2', 'grid3', 'grid4'];
 export const BUTTON_SHAPES = ['square', 'rounded', 'pill'];
 export const FONTS = ['inter', 'playfair', 'grotesk', 'cormorant', 'dmsans', 'manrope'];
-export const PRESETS = ['noir', 'ivory', 'midnight', 'forest', 'blush', 'mono'];
+export const PRESETS = ['graphite', 'silver', 'noir', 'ivory', 'midnight', 'forest', 'blush', 'mono'];
 
 export const NETWORKS = [
   'instagram', 'linkedin', 'x', 'facebook', 'youtube', 'whatsapp',
@@ -33,7 +33,7 @@ export const NETWORKS = [
 /** Handles live at the root of the site, so these can never be claimed. */
 export const RESERVED_SLUGS = new Set([
   'api', 'login', 'signup', 'register', 'dashboard', 'admin', 'settings', 'demo',
-  'about', 'pricing', 'help', 'support', 'terms', 'privacy', 'c', 'u', 'p',
+  'about', 'design', 'order', 'orders', 'card', 'cards', 'supremo', 'pricing', 'help', 'support', 'terms', 'privacy', 'c', 'u', 'p',
   'static', 'public', 'assets', 'favicon.ico', 'robots.txt', 'sitemap.xml',
 ]);
 
@@ -52,12 +52,12 @@ export function slugProblem(slug) {
 const rid = () => Math.random().toString(36).slice(2, 10);
 
 export const DEFAULT_THEME = {
-  preset: 'noir',
+  preset: 'graphite',
   bg: '#0b0b0c',
-  surface: '#161618',
-  text: '#f5f1e8',
-  muted: '#a19d94',
-  accent: '#d4af37',
+  surface: '#19191b',
+  text: '#f0f1f3',
+  muted: '#9a9ba3',
+  accent: '#e4e5e9',
   accentText: '#0b0b0c',
   font: 'inter',
   buttonShape: 'rounded',
@@ -175,6 +175,18 @@ function cleanSection(s = {}) {
   return out;
 }
 
+/** The physical card the owner designed. Null until they've been to the designer. */
+function cleanCard(c) {
+  if (!c || typeof c !== 'object') return null;
+  return {
+    name: str(c.name, 32),
+    line: str(c.line, 40),
+    finish: oneOf(c.finish, ['black', 'silver'], 'black'),
+    lettering: oneOf(c.lettering, ['plain', 'dot'], 'plain'),
+    qr: c.qr !== false,
+  };
+}
+
 /** Turn an editor payload into the fields we are willing to store. */
 export function sanitiseProfile(input = {}) {
   const t = input.theme || {};
@@ -204,12 +216,13 @@ export function sanitiseProfile(input = {}) {
     sections: Array.isArray(input.sections)
       ? input.sections.slice(0, 30).map(cleanSection).filter(Boolean)
       : [],
+    ...(input.card ? { card: cleanCard(input.card) } : {}),
     updatedAt: new Date(),
   };
 }
 
-/** What a visitor's browser receives: the page content, without the account id. */
+/** What a visitor's browser receives: the page content, without the account id or card order. */
 export function publicProfile(p) {
-  const { uid, id, createdAt, ...rest } = p;
+  const { uid, id, createdAt, card, ...rest } = p;
   return { ...rest, sections: (p.sections || []).filter((s) => s.enabled) };
 }

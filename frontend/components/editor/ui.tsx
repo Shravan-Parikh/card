@@ -11,7 +11,7 @@ export function Field({ label, children, hint }: { label: string; children: Reac
     <label className="block">
       <span className="label">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-[11px] text-stone-500">{hint}</span>}
+      {hint && <span className="mt-1 block text-xs text-dim">{hint}</span>}
     </label>
   );
 }
@@ -35,7 +35,7 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boo
       aria-checked={on}
       aria-label={label}
       onClick={() => onChange(!on)}
-      className={clsx('relative h-6 w-11 shrink-0 rounded-full transition', on ? 'bg-gold' : 'bg-white/15')}
+      className={clsx('relative h-6 w-11 shrink-0 rounded-full transition', on ? 'bg-fg' : 'bg-fg/20')}
     >
       <span className={clsx('absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all', on ? 'left-[22px]' : 'left-0.5')} />
     </button>
@@ -52,7 +52,7 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="inline-flex flex-wrap gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
+    <div className="inline-flex flex-wrap gap-1 rounded-xl border border-fg/15 bg-fg/[0.05] p-1">
       {options.map((o) => (
         <button
           key={o.value}
@@ -60,7 +60,7 @@ export function Segmented<T extends string>({
           onClick={() => onChange(o.value)}
           className={clsx(
             'rounded-lg px-3 py-1.5 text-xs font-medium transition',
-            value === o.value ? 'bg-gold text-ink' : 'text-stone-400 hover:text-stone-200',
+            value === o.value ? 'bg-fg text-ground' : 'text-dim hover:text-fg',
           )}
         >
           {o.label}
@@ -120,18 +120,18 @@ export function ImageField({
   }[shape];
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="relative flex items-center gap-3">
       <button
         type="button"
         onClick={() => input.current?.click()}
         className={clsx(
           box,
-          'group relative grid shrink-0 place-items-center overflow-hidden border border-dashed border-white/15 bg-white/[0.03] bg-cover bg-center text-stone-500 transition hover:border-gold/60',
+          'group relative grid shrink-0 place-items-center overflow-hidden border border-dashed border-fg/15 bg-fg/[0.05] bg-cover bg-center text-dim transition hover:border-fg/50',
         )}
         style={value ? { backgroundImage: `url(${value})` } : undefined}
       >
         {busy ? (
-          <Loader2 className="animate-spin text-gold" size={20} />
+          <Loader2 className="animate-spin text-fg" size={20} />
         ) : !value ? (
           <ImagePlus size={20} />
         ) : (
@@ -141,16 +141,16 @@ export function ImageField({
         )}
       </button>
       {value && shape !== 'wide' && (
-        <button type="button" onClick={() => onChange('')} className="text-xs text-stone-500 hover:text-red-400">
+        <button type="button" onClick={() => onChange('')} className="text-xs text-dim hover:text-bad">
           Remove
         </button>
       )}
       {value && shape === 'wide' && (
-        <button type="button" onClick={() => onChange('')} className="text-stone-500 hover:text-red-400" aria-label="Remove image">
+        <button type="button" onClick={() => onChange('')} className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-panel text-fg hover:text-bad" aria-label="Remove image">
           <Trash2 size={16} />
         </button>
       )}
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {error && <p className="text-xs text-bad">{error}</p>}
       <input ref={input} type="file" accept="image/*" hidden onChange={(e) => pick(e.target.files?.[0])} />
     </div>
   );

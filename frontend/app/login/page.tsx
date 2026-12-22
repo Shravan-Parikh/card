@@ -44,19 +44,19 @@ export default function LoginPage() {
   return (
     <AuthShell title="Welcome back" subtitle="Sign in to edit your page.">
       <form onSubmit={submit} className="space-y-4">
-        <input className="input" type="email" placeholder="Email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <input className="input" type="password" placeholder="Password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-        {error && <p className="text-sm text-red-400">{error}</p>}
-        {info && <p className="text-sm text-emerald-400">{info}</p>}
-        <button className="btn-gold w-full" disabled={busy}>
+        <input className="input" type="email" placeholder="Email" aria-label="Email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input className="input" type="password" placeholder="Password" aria-label="Password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        {error && <p className="text-sm text-bad">{error}</p>}
+        {info && <p className="text-sm text-good">{info}</p>}
+        <button className="btn-solid w-full" disabled={busy}>
           {busy ? <Loader2 size={15} className="animate-spin" /> : 'Sign in'}
         </button>
-        <div className="flex justify-between text-xs text-stone-500">
-          <button type="button" onClick={forgot} className="hover:text-stone-300">
+        <div className="flex justify-between text-sm text-dim">
+          <button type="button" onClick={forgot} className="hover:text-fg">
             Forgot password?
           </button>
-          <Link href="/signup" className="hover:text-gold">
-            Create an account →
+          <Link href="/signup" className="hover:text-fg">
+            Create an account
           </Link>
         </div>
       </form>

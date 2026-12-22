@@ -2,7 +2,29 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Two finishes, one theme. The page takes the finish the card doesn't. */
+:root,
+[data-tone='silver'] {
+  --ground: 226 227 231;
+  --panel: 240 241 243;
+  --fg: 14 14 16;
+  --dim: 88 89 96;
+  --bad: 176 32 32;
+  --good: 22 110 62;
+  color-scheme: light;
+}
 
+[data-tone='black'] {
+  --ground: 10 10 11;
+  --panel: 22 22 24;
+  --fg: 240 241 243;
+  --dim: 152 153 161;
+  --bad: 255 120 112;
+  --good: 110 214 150;
+  color-scheme: dark;
+}
+
+/* Fonts a profile owner can pick; loaded by <ProfileFonts/> only where a profile is shown. */
 :root {
   --font-inter: 'Inter';
   --font-playfair: 'Playfair Display';
@@ -18,34 +40,48 @@ body {
 }
 
 body {
-  @apply bg-ink text-stone-100 antialiased;
-  font-family: var(--font-inter), system-ui, sans-serif;
+  @apply bg-ground font-sans text-fg antialiased;
+}
+
+[data-tone] {
+  @apply bg-ground text-fg;
+}
+
+:focus-visible {
+  outline: 2px solid rgb(var(--fg));
+  outline-offset: 3px;
+}
+
+/* Text fields show focus on their own border. */
+input:not([type='color']):focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+}
+
+::selection {
+  background: rgb(var(--fg));
+  color: rgb(var(--ground));
 }
 
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 text-[15px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40;
   }
-  .btn-gold {
-    @apply btn bg-gold text-ink hover:bg-gold-400;
+  .btn-solid {
+    @apply btn bg-fg text-ground hover:bg-fg/85;
   }
-  .btn-ghost {
-    @apply btn border border-white/10 bg-white/5 text-stone-200 hover:bg-white/10;
+  .btn-line {
+    @apply btn border border-fg/20 hover:border-fg/50;
   }
   .input {
-    @apply w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-sm text-stone-100 outline-none transition placeholder:text-stone-500 focus:border-gold/60 focus:bg-white/[0.06];
+    @apply w-full rounded-xl border border-fg/15 bg-fg/[0.03] px-3.5 py-2.5 text-base text-fg outline-none transition-colors placeholder:text-dim/80 focus:border-fg/60 sm:text-[15px];
   }
   .label {
-    @apply mb-1.5 block text-xs font-medium text-stone-400;
+    @apply mb-1.5 block text-sm text-dim;
   }
   .panel {
-    @apply rounded-2xl border border-white/[0.07] bg-ink-900;
-  }
-  .gold-text {
-    background: linear-gradient(100deg, #b8932a 0%, #f3dc8f 45%, #d4af37 60%, #9c7a1f 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    @apply rounded-2xl bg-panel;
   }
 }
 
@@ -54,4 +90,13 @@ body {
 }
 .no-scrollbar {
   scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

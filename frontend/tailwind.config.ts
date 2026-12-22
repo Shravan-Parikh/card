@@ -1,16 +1,16 @@
 import type { Config } from 'tailwindcss';
 
+/** Colours are channels set by [data-tone] in globals.css: silver (light) or black (dark). */
+const c = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
+
 const config: Config = {
   content: ['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}', './lib/**/*.{ts,tsx}'],
   theme: {
     extend: {
-      colors: {
-        ink: { DEFAULT: '#0b0b0c', 900: '#111113', 800: '#18181b', 700: '#232327', 600: '#2e2e33' },
-        gold: { DEFAULT: '#d4af37', 300: '#ead48a', 400: '#e0c25e', 500: '#d4af37', 600: '#b8932a' },
-      },
+      colors: { ground: c('ground'), panel: c('panel'), fg: c('fg'), dim: c('dim'), bad: c('bad'), good: c('good') },
       fontFamily: {
-        sans: ['var(--font-inter)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        display: ['var(--font-playfair)', 'Georgia', 'serif'],
+        sans: ['Geist Variable', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        dot: ['Doto Variable', 'Geist Variable', 'monospace'],
       },
     },
   },

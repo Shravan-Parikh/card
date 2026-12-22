@@ -1,3 +1,5 @@
+import type { CardDesign } from './card';
+
 export type SectionType =
   | 'about'
   | 'banner'
@@ -62,6 +64,8 @@ export interface Profile {
   address: string;
   theme: Theme;
   sections: Section[];
+  /** The physical card, once designed. Never sent to visitors. */
+  card?: CardDesign | null;
   updatedAt?: string;
 }
 

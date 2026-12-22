@@ -15,17 +15,24 @@ import {
   Phone,
   Pin,
   Send,
-  Twitter,
   Youtube,
-  type LucideIcon,
 } from 'lucide-react';
+import type { ComponentType } from 'react';
 
 export interface Network {
   label: string;
-  icon: LucideIcon;
+  icon: ComponentType<{ size?: number | string }>;
   placeholder: string;
   /** Turn what the user typed (handle, number, URL) into a link. */
   href: (v: string) => string;
+}
+
+function XGlyph({ size = 24 }: { size?: number | string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" aria-hidden>
+      <path d="M4 4h4.2L20 20h-4.2zM19 4l-6.4 7M5 20l6.4-7" />
+    </svg>
+  );
 }
 
 const handle = (base: string) => (v: string) =>
@@ -36,7 +43,7 @@ const digits = (v: string) => v.replace(/[^\d+]/g, '');
 export const NETWORKS: Record<string, Network> = {
   instagram: { label: 'Instagram', icon: Instagram, placeholder: '@handle', href: handle('https://instagram.com/') },
   linkedin: { label: 'LinkedIn', icon: Linkedin, placeholder: 'linkedin.com/in/you', href: handle('https://linkedin.com/in/') },
-  x: { label: 'X', icon: Twitter, placeholder: '@handle', href: handle('https://x.com/') },
+  x: { label: 'X', icon: XGlyph, placeholder: '@handle', href: handle('https://x.com/') },
   facebook: { label: 'Facebook', icon: Facebook, placeholder: 'facebook.com/you', href: handle('https://facebook.com/') },
   youtube: { label: 'YouTube', icon: Youtube, placeholder: '@channel', href: handle('https://youtube.com/@') },
   whatsapp: { label: 'WhatsApp', icon: MessageCircle, placeholder: '+91 98765 43210', href: (v) => (/^https?:/i.test(v) ? v : `https://wa.me/${digits(v).replace('+', '')}`) },
