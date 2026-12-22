@@ -45,7 +45,7 @@ export function normaliseSlug(raw) {
 
 export function slugProblem(slug) {
   if (!SLUG_RE.test(slug)) return 'Use 3–30 lowercase letters, numbers or dashes';
-  if (RESERVED_SLUGS.has(slug)) return 'That handle is reserved';
+  if (RESERVED_SLUGS.has(slug)) return 'That username isn’t available';
   return null;
 }
 

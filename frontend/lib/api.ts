@@ -27,6 +27,11 @@ export class ApiError extends Error {
   }
 }
 
+const OFFLINE = 'Can’t reach Supremo. Check your connection and try again.';
+const offline = (): never => {
+  throw new ApiError(OFFLINE, 0);
+};
+
 /** ID tokens last an hour; on a 401, swap the refresh token once and replay. */
 let refreshing: Promise<string | null> | null = null;
 function refreshSession(): Promise<string | null> {
@@ -37,7 +42,9 @@ function refreshSession(): Promise<string | null> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ refreshToken }),
   })
+    .catch(offline)
     .then(async (res) => {
+      if (res.status >= 500 || res.status === 429) throw new ApiError(OFFLINE, res.status);
       if (!res.ok) {
         clearSession();
         return null;
@@ -46,7 +53,6 @@ function refreshSession(): Promise<string | null> {
       setSession(data);
       return data.token as string;
     })
-    .catch(() => null)
     .finally(() => {
       refreshing = null;
     });
@@ -57,7 +63,7 @@ async function send(path: string, init: RequestInit, token: string | null) {
   const headers = new Headers(init.headers);
   if (!headers.has('Content-Type') && !(init.body instanceof Blob)) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
-  return fetch(`${API_BASE}${path}`, { ...init, headers });
+  return fetch(`${API_BASE}${path}`, { ...init, headers }).catch(offline);
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {

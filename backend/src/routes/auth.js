@@ -45,11 +45,11 @@ router.post(
     const { name, email, password } = req.body || {};
     const slug = normaliseSlug(req.body?.slug);
     if (!name || !email || !password || !slug) {
-      return res.status(400).json({ error: 'Name, email, password and handle are required' });
+      return res.status(400).json({ error: 'Name, email, password and username are required' });
     }
     const problem = slugProblem(slug);
     if (problem) return res.status(400).json({ error: problem });
-    if (await getDoc(SLUGS, slug)) return res.status(409).json({ error: 'That handle is already taken' });
+    if (await getDoc(SLUGS, slug)) return res.status(409).json({ error: 'That username is already taken' });
 
     const auth = await signUp(email, password, name);
     const claimed = await createDocIfAbsent(SLUGS, slug, { uid: auth.uid, createdAt: new Date() }, auth.idToken);

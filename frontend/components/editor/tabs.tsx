@@ -7,6 +7,7 @@ import { Check, Copy, Download, ExternalLink, Eye, MousePointerClick, Nfc, QrCod
 import { api, profileUrl } from '@/lib/api';
 import { FONTS, PRESETS, SHAPES, applyPreset } from '@/lib/themes';
 import type { ButtonShape, FontKey, Lead, Profile, Stats, Theme } from '@/lib/types';
+import UsernameField from '../UsernameField';
 import { Field, ImageField, Segmented, TextInput, Toggle } from './ui';
 
 type Props = { profile: Profile; onChange: (p: Profile) => void };
@@ -207,9 +208,9 @@ export function ShareTab({
     try {
       const r = await api.setSlug(slug);
       onSlugChanged(r.slug);
-      setSlugMsg({ ok: true, text: 'Handle updated. Re-write your card with the new link.' });
+      setSlugMsg({ ok: true, text: 'Username changed. If you already have a card, its chip needs the new link.' });
     } catch (e) {
-      setSlugMsg({ ok: false, text: e instanceof Error ? e.message : 'Could not change handle' });
+      setSlugMsg({ ok: false, text: e instanceof Error ? e.message : 'Could not change username' });
     } finally {
       setSaving(false);
     }
@@ -258,18 +259,11 @@ export function ShareTab({
       </section>
 
       <section className="panel space-y-3 p-5">
-        <Field label="Handle" hint="3–30 lowercase letters, numbers or dashes.">
-          <div className="flex gap-2">
-            <div className="flex flex-1 items-center rounded-xl border border-fg/15 bg-fg/[0.05] pl-3.5 text-sm">
-              <span className="text-dim">{url.replace(/\/[^/]*$/, '/')}</span>
-              <input className="w-full bg-transparent py-2.5 pr-3 outline-none" value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase())} />
-            </div>
-            <button className="btn-line" disabled={saving || slug === p.slug} onClick={changeSlug}>
-              Change
-            </button>
-          </div>
-        </Field>
-        {slugMsg && <p className={clsx('text-xs', slugMsg.ok ? 'text-good' : 'text-bad')}>{slugMsg.text}</p>}
+        <UsernameField value={slug} onChange={setSlug} current={p.slug} />
+        <button className="btn-line w-full sm:w-auto" disabled={saving || slug === p.slug || slug.length < 3} onClick={changeSlug}>
+          Change username
+        </button>
+        {slugMsg && <p className={clsx('text-sm', slugMsg.ok ? 'text-good' : 'text-bad')}>{slugMsg.text}</p>}
       </section>
     </div>
   );

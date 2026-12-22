@@ -37,7 +37,7 @@ router.put(
   '/profile',
   handle(async (req, res) => {
     const existing = await getDoc(PROFILES, req.user.uid, req.idToken);
-    if (!existing) return res.status(409).json({ error: 'Pick a handle first' });
+    if (!existing) return res.status(409).json({ error: 'Pick a username first' });
     const clean = sanitiseProfile(req.body?.profile || {});
     const saved = await setDoc(PROFILES, req.user.uid, clean, req.idToken);
     res.json({ profile: { ...existing, ...saved } });
@@ -56,7 +56,7 @@ router.put(
     if (user.slug === slug) return res.json({ slug });
 
     const claimed = await createDocIfAbsent(SLUGS, slug, { uid: req.user.uid, createdAt: new Date() }, req.idToken);
-    if (!claimed) return res.status(409).json({ error: 'That handle is already taken' });
+    if (!claimed) return res.status(409).json({ error: 'That username is already taken' });
     if (user.slug) await deleteDoc(SLUGS, user.slug, req.idToken).catch(() => {});
 
     await setDoc(USERS, req.user.uid, { slug }, req.idToken);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import clsx from 'clsx';
 import {
@@ -25,9 +25,11 @@ import PhoneFrame from '@/components/PhoneFrame';
 import ProfileFonts from '@/components/ProfileFonts';
 import SectionsTab from '@/components/editor/SectionsTab';
 import { DesignTab, InsightsTab, LeadsTab, ProfileTab, ShareTab } from '@/components/editor/tabs';
-import { api, profileUrl } from '@/lib/api';
+import UsernameField from '@/components/UsernameField';
+import { api, ApiError, profileUrl } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { DEFAULT_CARD, loadCard } from '@/lib/card';
+import { applyEdits, draftKey, forget, keep, kept, type KeptDraft } from '@/lib/keep';
 import type { Profile } from '@/lib/types';
 
 const TABS = [
@@ -41,6 +43,9 @@ const TABS = [
 ] as const;
 type TabKey = (typeof TABS)[number]['key'];
 
+const tabInUrl = (): TabKey =>
+  TABS.find((t) => t.key === new URLSearchParams(window.location.search).get('tab'))?.key ?? 'profile';
+
 export default function Dashboard() {
   const { user, loading, logout, setUser } = useAuth();
   const router = useRouter();
@@ -51,12 +56,39 @@ export default function Dashboard() {
   const [error, setError] = useState('');
   const [mobilePreview, setMobilePreview] = useState(false);
   const [needsSlug, setNeedsSlug] = useState(false);
+  const [restored, setRestored] = useState(false);
+  const latest = useRef<Profile | null>(null);
+  latest.current = draft;
+
+  // Tabs and the preview live in the address, so Back steps through them and a
+  // reload returns to the same place.
+  useEffect(() => {
+    const sync = () => {
+      setTab(tabInUrl());
+      setMobilePreview(window.location.hash === '#preview');
+    };
+    sync();
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+  }, []);
+  const openTab = (key: TabKey) => {
+    if (key !== tab) window.history.pushState(null, '', `/dashboard?tab=${key}`);
+    setTab(key);
+    window.scrollTo(0, 0);
+  };
+  const openPreview = () => {
+    window.history.pushState(null, '', `/dashboard?tab=${tab}#preview`);
+    setMobilePreview(true);
+  };
 
   useEffect(() => {
     if (!loading && !user) router.replace('/login');
   }, [loading, user, router]);
 
+  const userId = user?.id;
   const load = useCallback(async () => {
+    if (!userId) return;
+    setError('');
     try {
       const { profile } = await api.myProfile();
       if (!profile) {
@@ -65,86 +97,122 @@ export default function Dashboard() {
       }
       setNeedsSlug(false);
       setSavedJson(JSON.stringify(profile));
+
+      // Bring back anything they hadn't saved.
+      const left = kept<KeptDraft>(draftKey(userId));
+      let next = left ? applyEdits(profile, left) : profile;
+      setRestored(JSON.stringify(next) !== JSON.stringify(profile));
+
       // Pick up a card designed before signing in, or just now on /design.
-      const q = new URLSearchParams(window.location.search);
       const designed = loadCard();
-      const card = designed && (!profile.card || q.get('from') === 'design') ? designed : profile.card;
-      setDraft(card ? { ...profile, card } : profile);
-      const wanted = TABS.find((t) => t.key === q.get('tab'));
-      if (wanted) setTab(wanted.key);
+      const fresh = new URLSearchParams(window.location.search).get('from') === 'design';
+      if (designed && (fresh || !next.card)) next = { ...next, card: designed };
+      setDraft(next);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load your page');
+      if (e instanceof ApiError && e.status === 401) setUser(null);
+      else setError(e instanceof Error ? e.message : 'Could not load your page');
     }
-  }, []);
+  }, [userId, setUser]);
 
   useEffect(() => {
-    if (user) load();
-  }, [user, load]);
+    load();
+  }, [load]);
 
   const dirty = useMemo(() => !!draft && JSON.stringify(draft) !== savedJson, [draft, savedJson]);
 
-  // Warn before closing the tab with unsaved edits.
+  // Every edit is kept on this device until it's saved.
   useEffect(() => {
-    const h = (e: BeforeUnloadEvent) => {
-      if (dirty) e.preventDefault();
-    };
-    window.addEventListener('beforeunload', h);
-    return () => window.removeEventListener('beforeunload', h);
-  }, [dirty]);
+    if (!userId || !draft || !savedJson) return;
+    if (dirty) keep(draftKey(userId), { base: JSON.parse(savedJson), draft });
+    else forget(draftKey(userId));
+    // The design is in the draft now, so a reload mustn't apply it again.
+    if (window.location.search.includes('from=design')) window.history.replaceState(null, '', `/dashboard?tab=${tabInUrl()}`);
+  }, [userId, draft, savedJson, dirty]);
 
   const save = async () => {
-    if (!draft) return;
+    const sent = latest.current;
+    if (!sent || state === 'saving') return;
     setState('saving');
+    setError('');
     try {
-      const { profile } = await api.saveProfile(draft);
-      setDraft(profile);
+      const { profile } = await api.saveProfile(sent);
       setSavedJson(JSON.stringify(profile));
+      // Keep anything typed while the save was on its way.
+      setDraft((now) => (now ? applyEdits(profile, { base: sent, draft: now }) : profile));
+      setRestored(false);
       setState('saved');
-      setTimeout(() => setState('idle'), 1800);
+      setTimeout(() => setState((s) => (s === 'saved' ? 'idle' : s)), 2000);
     } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return setUser(null); // the draft is waiting after sign-in
       setError(e instanceof Error ? e.message : 'Save failed');
       setState('error');
     }
   };
 
+  const discard = () => {
+    setDraft(JSON.parse(savedJson));
+    setRestored(false);
+  };
+
+  const signOut = () => {
+    if (!dirty || window.confirm('You have changes you haven’t saved. Sign out and lose them?')) logout();
+  };
+
   if (loading || !user) return <FullscreenLoader />;
   if (needsSlug) return <ClaimHandle onDone={(slug) => { setUser({ ...user, slug }); load(); }} />;
-  if (!draft) return error ? <p className="p-10 text-bad">{error}</p> : <FullscreenLoader />;
+  if (!draft)
+    return error ? (
+      <div className="grid min-h-[100svh] place-items-center px-6 text-center">
+        <div>
+          <p className="mb-5">{error}</p>
+          <button onClick={load} className="btn-solid">
+            Try again
+          </button>
+        </div>
+      </div>
+    ) : (
+      <FullscreenLoader />
+    );
 
   const current = TABS.find((t) => t.key === tab)!;
+  const editable = tab !== 'leads' && tab !== 'insights';
+  const saveLabel =
+    state === 'saving' ? (
+      <>
+        <Loader2 size={16} className="animate-spin" /> Saving
+      </>
+    ) : state === 'saved' && !dirty ? (
+      <>
+        <Check size={16} /> Saved
+      </>
+    ) : (
+      'Save'
+    );
 
   return (
     <div className="min-h-screen">
       <ProfileFonts />
       {/* Top bar */}
       <header className="sticky top-0 z-30 border-b border-fg/15 bg-ground/85 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
           <Logo href="/dashboard" />
           <a
             href={profileUrl(draft.slug)}
             target="_blank"
             rel="noreferrer"
-            className="hidden items-center gap-1.5 text-sm text-dim hover:text-fg md:flex"
+            className="ml-auto flex min-h-[44px] items-center gap-1.5 whitespace-nowrap text-sm text-dim hover:text-fg"
           >
-            {profileUrl(draft.slug).replace(/^https?:\/\//, '')} <ExternalLink size={12} />
+            View page <ExternalLink size={14} className="max-[359px]:hidden" />
           </a>
-          <div className="ml-auto flex items-center gap-2">
-            {state === 'error' && <span className="hidden text-xs text-bad sm:inline">{error}</span>}
-            <button onClick={save} disabled={!dirty || state === 'saving'} className="btn-solid min-w-[104px]">
-              {state === 'saving' ? (
-                <Loader2 size={15} className="animate-spin" />
-              ) : state === 'saved' ? (
-                <>
-                  <Check size={15} /> Saved
-                </>
-              ) : dirty ? (
-                'Save'
-              ) : (
-                'Saved'
-              )}
+          <div className="flex items-center gap-3">
+            <span role="status" className={clsx('hidden text-sm lg:inline', error ? 'text-bad' : 'text-dim')}>
+              {error || (dirty ? 'Not saved yet' : '')}
+            </span>
+            <button onClick={save} disabled={state === 'saving'} className="btn-solid hidden min-w-[112px] lg:inline-flex">
+              {saveLabel}
             </button>
-            <button onClick={logout} className="btn-line px-2.5" aria-label="Sign out" title="Sign out">
-              <LogOut size={15} />
+            <button onClick={signOut} className="btn-line w-11 px-0" aria-label="Sign out" title="Sign out">
+              <LogOut size={16} />
             </button>
           </div>
         </div>
@@ -153,8 +221,11 @@ export default function Dashboard() {
           {TABS.map((t) => (
             <button
               key={t.key}
-              onClick={() => setTab(t.key)}
-              className={clsx('shrink-0 rounded-full px-4 py-2 text-sm', tab === t.key ? 'bg-fg text-ground' : 'text-dim')}
+              onClick={() => openTab(t.key)}
+              ref={(el) => {
+                if (el && tab === t.key) el.parentElement?.scrollTo({ left: el.offsetLeft - 60 });
+              }}
+              className={clsx('min-h-[44px] shrink-0 rounded-full px-4 text-[15px]', tab === t.key ? 'bg-fg text-ground' : 'text-dim')}
             >
               {t.label}
             </button>
@@ -162,13 +233,13 @@ export default function Dashboard() {
         </nav>
       </header>
 
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-6 sm:px-6 lg:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[200px_minmax(0,1fr)_380px]">
+      <div className="mx-auto grid max-w-7xl gap-8 px-4 pb-36 pt-6 sm:px-6 lg:pb-6 lg:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[200px_minmax(0,1fr)_380px]">
         {/* Side nav */}
         <nav className="sticky top-24 hidden h-fit space-y-1 lg:block">
           {TABS.map((t) => (
             <button
               key={t.key}
-              onClick={() => setTab(t.key)}
+              onClick={() => openTab(t.key)}
               className={clsx(
                 'flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-[15px] transition-colors',
                 tab === t.key ? 'bg-fg text-ground' : 'text-dim hover:text-fg',
@@ -182,6 +253,14 @@ export default function Dashboard() {
         {/* Editor */}
         <main className={clsx('min-w-0', !current.preview && 'xl:col-span-2')}>
           <h1 className="mb-6 text-3xl font-medium tracking-[-0.04em]">{current.label}</h1>
+          {restored && dirty && (
+            <div className="panel mb-6 flex items-center justify-between gap-4 py-2 pl-5 pr-2 text-sm">
+              <p>We kept the changes you hadn’t saved.</p>
+              <button onClick={discard} className="btn px-4 text-dim hover:text-fg">
+                Discard
+              </button>
+            </div>
+          )}
           {tab === 'profile' && <ProfileTab profile={draft} onChange={setDraft} />}
           {tab === 'sections' && <SectionsTab profile={draft} onChange={setDraft} />}
           {tab === 'design' && <DesignTab profile={draft} onChange={setDraft} />}
@@ -218,13 +297,37 @@ export default function Dashboard() {
         )}
       </div>
 
-      {/* Mobile preview */}
-      {current.preview && <button onClick={() => setMobilePreview(true)} className="btn-solid fixed bottom-5 right-5 z-30 shadow-2xl xl:hidden">
-        <Smartphone size={15} /> Preview
-      </button>}
+      {/* Phone and tablet: Save is always within reach of the thumb */}
+      {(editable || dirty) && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-fg/15 bg-ground px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 lg:hidden">
+          <p role="status" className={clsx('mb-2 text-center text-sm', error ? 'text-bad' : 'text-dim')}>
+            {error || (dirty ? 'Not saved yet' : 'All changes saved')}
+          </p>
+          <div className="flex gap-3">
+            {current.preview && (
+              <button onClick={openPreview} className="btn-line h-12 flex-1">
+                <Smartphone size={16} /> Preview
+              </button>
+            )}
+            <button onClick={save} disabled={state === 'saving'} className="btn-solid h-12 flex-1">
+              {saveLabel}
+            </button>
+          </div>
+        </div>
+      )}
+      {current.preview && (
+        <button onClick={openPreview} className="btn-solid fixed bottom-5 right-5 z-30 hidden shadow-2xl lg:inline-flex xl:hidden">
+          <Smartphone size={15} /> Preview
+        </button>
+      )}
+
       {mobilePreview && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black">
-          <button onClick={() => setMobilePreview(false)} className="fixed right-4 top-4 z-[60] grid h-10 w-10 place-items-center rounded-full bg-fg/20 backdrop-blur">
+          <button
+            onClick={() => window.history.back()}
+            aria-label="Close preview"
+            className="fixed right-4 top-4 z-[60] grid h-11 w-11 place-items-center rounded-full bg-fg text-ground"
+          >
             <X size={18} />
           </button>
           <div className="relative min-h-full">
@@ -260,16 +363,15 @@ function ClaimHandle({ onDone }: { onDone: (slug: string) => void }) {
             const r = await api.setSlug(slug);
             onDone(r.slug);
           } catch (err) {
-            setError(err instanceof Error ? err.message : 'Could not claim handle');
+            setError(err instanceof Error ? err.message : 'Could not save that username');
           } finally {
             setBusy(false);
           }
         }}
       >
         <Logo />
-        <h1 className="text-3xl font-medium tracking-[-0.04em]">Pick your link</h1>
-        <p className="text-sm text-dim">This becomes your card’s link.</p>
-        <input className="input" placeholder="your-name" aria-label="Your link" value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase())} />
+        <h1 className="text-3xl font-medium tracking-[-0.04em]">Pick a username</h1>
+        <UsernameField value={slug} onChange={setSlug} />
         {error && <p className="text-sm text-bad">{error}</p>}
         <button className="btn-solid w-full" disabled={busy || slug.length < 3}>
           {busy ? <Loader2 size={15} className="animate-spin" /> : 'Create my page'}

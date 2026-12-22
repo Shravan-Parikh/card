@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   description: 'A metal card with your name on it. Tap it on a phone and your page opens.',
 };
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, interactiveWidget: 'resizes-content' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
