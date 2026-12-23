@@ -26,7 +26,7 @@ export default function Landing() {
         <h1 className="text-balance mx-auto w-full max-w-[1400px] px-5 pt-4 text-[clamp(2.75rem,8vw,7rem)] font-medium leading-[0.95] tracking-[-0.05em] sm:px-10">
           Your name, in metal.
         </h1>
-        <MetalCard design={design} url={`${profileUrl(toHandle(design.name) || 'you')}?src=qr`} side={side} className="min-h-[300px] w-full flex-1" />
+        <MetalCard design={design} url={`${profileUrl(toHandle(design.name) || 'you')}?src=qr`} side={side} onSide={setSide} className="min-h-[300px] w-full flex-1" />
         <div className="mx-auto grid w-full max-w-[1400px] items-end gap-x-10 gap-y-5 px-5 pb-8 sm:px-10 sm:pb-10 lg:grid-cols-[1fr_auto_auto]">
           <label className="block">
             <span className="sr-only">Your name</span>

@@ -3,8 +3,6 @@
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import {
-  ChevronDown,
-  ChevronUp,
   FileText,
   GripVertical,
   Image as ImageIcon,
@@ -23,6 +21,7 @@ import {
 } from 'lucide-react';
 import { NETWORKS, NETWORK_KEYS } from '@/lib/networks';
 import { BUTTON_ICONS } from '@/components/ProfileView';
+import { useReorder } from '@/lib/useReorder';
 import { ADD_PROMPT, isEmpty, shownItems } from '@/lib/sections';
 import type {
   AnyItem,
@@ -81,9 +80,6 @@ export default function SectionsTab({
     if (open) document.getElementById(`section-${open}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }, [open]);
 
-  const dragFrom = useRef<number | null>(null);
-  const [dragOver, setDragOver] = useState<number | null>(null);
-
   const setSections = (sections: Section[]) => onChange({ ...profile, sections });
   const update = (id: string, patch: Partial<Section>) =>
     setSections(profile.sections.map((s) => (s.id === id ? { ...s, ...patch } : s)));
@@ -101,11 +97,12 @@ export default function SectionsTab({
     next.splice(to, 0, s);
     setSections(next);
   };
+  const reorder = useReorder(profile.sections.length, move);
 
   return (
     <div className="space-y-2">
       <p className="mb-4 text-sm text-dim">
-        Turn a section on and fill it in. Empty ones stay hidden from visitors.
+        Turn a section on and fill it in. Drag the dots to change the order. Empty ones stay hidden from visitors.
       </p>
       {profile.sections.map((s, i) => {
         const meta = META[s.type];
@@ -115,22 +112,21 @@ export default function SectionsTab({
           <div
             key={s.id}
             id={`section-${s.id}`}
-            draggable
-            onDragStart={() => (dragFrom.current = i)}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDragOver(i);
-            }}
-            onDragLeave={() => setDragOver(null)}
-            onDrop={() => {
-              if (dragFrom.current !== null) move(dragFrom.current, i);
-              dragFrom.current = null;
-              setDragOver(null);
-            }}
-            className={clsx('panel scroll-mt-32 transition lg:scroll-mt-24', dragOver === i && 'border-fg/60', !s.enabled && 'opacity-70')}
+            {...reorder.row(i)}
+            className={clsx('panel scroll-mt-32 lg:scroll-mt-24', reorder.held === i && 'shadow-[0_12px_32px_-8px_rgba(0,0,0,.35)]')}
           >
-            <div className="flex items-center gap-3 p-3">
-              <GripVertical size={16} className="shrink-0 cursor-grab text-dim" />
+            <div className={clsx('flex items-center gap-3 p-3', !s.enabled && 'text-dim')}>
+              <button
+                type="button"
+                {...reorder.handle(i)}
+                aria-label={`Move ${s.title || meta.label}. Drag, or use the arrow keys.`}
+                className={clsx(
+                  '-my-3 -ml-3 grid h-[60px] w-11 shrink-0 touch-none select-none place-items-center text-dim hover:text-fg',
+                  reorder.held === i ? 'cursor-grabbing' : 'cursor-grab',
+                )}
+              >
+                <GripVertical size={18} />
+              </button>
               <span className={clsx('grid h-9 w-9 shrink-0 place-items-center rounded-lg', s.enabled ? 'bg-fg text-ground' : 'bg-fg/[0.05] text-dim')}>
                 <Icon size={16} />
               </span>
@@ -144,14 +140,6 @@ export default function SectionsTab({
                   </p>
                 )}
               </button>
-              <div className="flex items-center gap-1 text-dim">
-                <button onClick={() => move(i, i - 1)} className="p-1 hover:text-fg" aria-label="Move up">
-                  <ChevronUp size={16} />
-                </button>
-                <button onClick={() => move(i, i + 1)} className="p-1 hover:text-fg" aria-label="Move down">
-                  <ChevronDown size={16} />
-                </button>
-              </div>
               <Toggle on={s.enabled} onChange={(v) => toggle(s, v)} label={`Show ${meta.label}`} />
             </div>
             {isOpen && (

@@ -23,6 +23,7 @@ export default function MetalCard({
   design,
   url,
   side = 'front',
+  onSide,
   pose = 'angled',
   className,
 }: {
@@ -30,13 +31,15 @@ export default function MetalCard({
   /** What the QR opens. */
   url: string;
   side?: Side;
+  /** Called when someone turns the card over by hand. */
+  onSide?: (s: Side) => void;
   pose?: 'angled' | 'flat';
   className?: string;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<Scene | null>(null);
-  const latest = useRef({ design, url, side });
-  latest.current = { design, url, side };
+  const latest = useRef({ design, url, side, onSide });
+  latest.current = { design, url, side, onSide };
   const [state, setState] = useState<'loading' | 'ready' | 'flat'>('loading');
 
   useEffect(() => {
@@ -45,7 +48,7 @@ export default function MetalCard({
       const [three] = await Promise.all([import('three'), loadCardFonts()]);
       if (gone || !host.current) return;
       try {
-        scene.current = build(three, host.current, pose);
+        scene.current = build(three, host.current, pose, (s) => latest.current.onSide?.(s));
         scene.current.engrave(latest.current.design, latest.current.url);
         scene.current.setSide(latest.current.side);
         setState('ready');
@@ -73,7 +76,9 @@ export default function MetalCard({
       <div
         ref={host}
         className={clsx(
-          'absolute inset-0 cursor-grab touch-pan-y transition-opacity duration-700 active:cursor-grabbing',
+          'absolute inset-0 cursor-grab transition-opacity duration-700 active:cursor-grabbing',
+          // On the home page a swipe over the card should still scroll. In the designer it tilts.
+          pose === 'flat' ? 'touch-none' : 'touch-pan-y',
           state === 'ready' ? 'opacity-100' : 'opacity-0',
         )}
       />
@@ -99,7 +104,7 @@ function FlatCard({ design, url, side }: { design: CardDesign; url: string; side
 
 type Three = typeof import('three');
 
-function build(T: Three, el: HTMLElement, pose: 'angled' | 'flat'): Scene {
+function build(T: Three, el: HTMLElement, pose: 'angled' | 'flat', onSide: (s: Side) => void): Scene {
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -212,13 +217,17 @@ function build(T: Three, el: HTMLElement, pose: 'angled' | 'flat'): Scene {
   const aim = { x: 0, y: 0 };
   let flip = 0;
   let spin = 0;
-  let dragX: number | null = null;
+  let tilt = 0;
+  let held: { id: number; x: number; y: number } | null = null;
   const now = { x: rest.x, y: rest.y + (still ? 0 : -1.1), z: rest.z };
 
   const onMove = (e: PointerEvent) => {
-    if (dragX !== null) {
-      spin += (e.clientX - dragX) * 0.009;
-      dragX = e.clientX;
+    if (held) {
+      if (e.pointerId !== held.id) return;
+      spin += (e.clientX - held.x) * 0.009;
+      tilt = Math.max(-1.1, Math.min(1.1, tilt + (e.clientY - held.y) * 0.009));
+      held.x = e.clientX;
+      held.y = e.clientY;
     } else if (e.pointerType === 'mouse' && !still) {
       const b = el.getBoundingClientRect();
       aim.y = Math.max(-1, Math.min(1, (e.clientX - b.left - b.width / 2) / (window.innerWidth / 2))) * 0.2;
@@ -227,13 +236,24 @@ function build(T: Three, el: HTMLElement, pose: 'angled' | 'flat'): Scene {
     wake();
   };
   const onDown = (e: PointerEvent) => {
-    dragX = e.clientX;
+    if (held) return;
+    held = { id: e.pointerId, x: e.clientX, y: e.clientY };
     el.setPointerCapture(e.pointerId);
   };
-  const onUp = () => {
-    dragX = null;
-    // Settle on whichever face is nearer, rather than snapping back.
-    spin = Math.round(spin / Math.PI) * Math.PI;
+  /** Rest on one face, forgetting whole turns already made so they never have to unwind. */
+  const settle = (halfTurns: number) => {
+    const face = Math.abs(halfTurns % 2);
+    now.y -= (halfTurns - face) * Math.PI;
+    flip = face * Math.PI;
+    spin = 0;
+    tilt = 0;
+    return (face ? 'back' : 'front') as Side;
+  };
+  const onUp = (e: PointerEvent) => {
+    if (!held || e.pointerId !== held.id) return;
+    held = null;
+    // Settle on whichever face is nearer, and say which one that is.
+    onSide(settle(Math.round((flip + spin) / Math.PI)));
     wake();
   };
   window.addEventListener('pointermove', onMove);
@@ -250,7 +270,7 @@ function build(T: Three, el: HTMLElement, pose: 'angled' | 'flat'): Scene {
     last = t;
     const k = still ? 1 : 1 - Math.exp(-dt * 5.5);
     const drift = still ? 0 : Math.sin(t / 2600) * 0.05;
-    now.x += (rest.x + aim.x - now.x) * k;
+    now.x += (rest.x + aim.x + tilt - now.x) * k;
     now.y += (rest.y + aim.y + drift + flip + spin - now.y) * k;
     card.rotation.set(now.x, now.y, now.z);
     renderer.render(scene, camera);
@@ -293,8 +313,8 @@ function build(T: Three, el: HTMLElement, pose: 'angled' | 'flat'): Scene {
       wake();
     },
     setSide(s) {
-      spin = 0;
-      flip = s === 'back' ? Math.PI : 0;
+      held = null;
+      settle(s === 'back' ? 1 : 0);
       wake();
     },
     dispose() {

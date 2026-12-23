@@ -24,7 +24,7 @@ export default function DesignPage() {
       <SiteHeader />
       <main className="mx-auto grid w-full max-w-[1400px] flex-1 px-5 pb-10 sm:px-10 lg:grid-cols-[1fr_360px] lg:gap-14">
         <div className={clsx('sticky top-0 z-10 flex h-[46svh] flex-col bg-ground lg:h-[calc(100svh-120px)] lg:bg-transparent', fade)}>
-          <MetalCard design={design} url={`${profileUrl(handle)}?src=qr`} side={side} pose="flat" className="min-h-0 flex-1" />
+          <MetalCard design={design} url={`${profileUrl(handle)}?src=qr`} side={side} onSide={setSide} pose="flat" className="min-h-0 flex-1" />
           <div className="flex justify-center py-4">
             <SideSwitch side={side} onChange={setSide} />
           </div>

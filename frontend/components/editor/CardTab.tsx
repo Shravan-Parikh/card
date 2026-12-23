@@ -13,7 +13,7 @@ export default function CardTab({ slug, design, onChange }: { slug: string; desi
   return (
     <div className="grid gap-8 xl:grid-cols-[1fr_340px]">
       <div data-tone={toneFor(design)} className="flex h-[340px] flex-col rounded-3xl transition-colors duration-700 sm:h-[480px] xl:h-[620px]">
-        <MetalCard design={design} url={`${profileUrl(slug)}?src=qr`} side={side} pose="flat" className="min-h-0 flex-1" />
+        <MetalCard design={design} url={`${profileUrl(slug)}?src=qr`} side={side} onSide={setSide} pose="flat" className="min-h-0 flex-1" />
         <div className="flex justify-center pb-5">
           <SideSwitch side={side} onChange={setSide} />
         </div>
