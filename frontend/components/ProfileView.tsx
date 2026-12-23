@@ -13,6 +13,7 @@ import {
   Mail,
   MapPin,
   Phone,
+  Plus,
   Share2,
   ShoppingBag,
   UserPlus,
@@ -23,7 +24,10 @@ import {
 import { Mark, Wordmark } from '@/components/Logo';
 import { api, track, vcardUrl } from '@/lib/api';
 import { embedUrl } from '@/lib/image';
+import { openContact } from '@/lib/contact';
+import { useAuth } from '@/lib/auth';
 import { NETWORKS } from '@/lib/networks';
+import { ADD_PROMPT, isEmpty, linkName, shownItems } from '@/lib/sections';
 import { FONTS, SHAPES } from '@/lib/themes';
 import type {
   ButtonItem,
@@ -62,11 +66,15 @@ export default function ProfileView({
   profile,
   mode = 'live',
   source = 'link',
+  onEdit,
 }: {
   profile: Profile;
   mode?: Mode;
   source?: string;
+  /** Owner's preview: open a section to fill it in. */
+  onEdit?: (s: Section) => void;
 }) {
+  const { user } = useAuth();
   const { theme } = profile;
   const [connectOpen, setConnectOpen] = useState(false);
   const live = mode === 'live';
@@ -102,6 +110,15 @@ export default function ProfileView({
   };
 
   const sections = profile.sections.filter((s) => s.enabled);
+  // Owners looking at their own live page get the same prompts, which visitors never see.
+  const isOwner = live && !!user?.slug && user.slug === profile.slug;
+  const edit =
+    onEdit ||
+    (isOwner
+      ? (s: Section) => {
+          window.location.href = s.type === 'contact' ? '/dashboard?tab=profile' : `/dashboard?tab=sections&edit=${encodeURIComponent(s.id)}`;
+        }
+      : undefined);
 
   return (
     <div style={style} className="min-h-full w-full">
@@ -152,7 +169,8 @@ export default function ProfileView({
           <a
             href={profile.slug ? vcardUrl(profile.slug) : '#'}
             onClick={(e) => {
-              if (!live) e.preventDefault();
+              if (live) openContact(e, profile);
+              else e.preventDefault();
             }}
             className="flex items-center justify-center gap-2 whitespace-nowrap px-3 py-3 text-sm font-semibold transition active:scale-[.98]"
             style={{ background: theme.accent, color: theme.accentText, borderRadius: 'var(--radius)' }}
@@ -169,9 +187,31 @@ export default function ProfileView({
         </div>
 
         <div className="mt-6 space-y-4 px-5">
-          {sections.map((s) => (
-            <SectionBlock key={s.id} section={s} profile={profile} mode={mode} onLink={onLink} />
-          ))}
+          {sections.map((s) =>
+            !isEmpty(s, profile) ? (
+              <SectionBlock key={s.id} section={s} profile={profile} mode={mode} onLink={onLink} />
+            ) : edit ? (
+              <button
+                key={s.id}
+                onClick={() => edit(s)}
+                className="flex w-full items-center gap-3 px-5 py-4 text-left"
+                style={{ border: '1px dashed color-mix(in srgb, var(--muted) 55%, transparent)', borderRadius: 'var(--field)' }}
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-medium">{s.title}</span>
+                  <span className="mt-0.5 block text-sm" style={{ color: 'var(--muted)' }}>
+                    {ADD_PROMPT[s.type]}
+                  </span>
+                </span>
+                <Plus size={18} className="shrink-0" />
+              </button>
+            ) : null,
+          )}
+          {edit && sections.some((s) => isEmpty(s, profile)) && (
+            <p className="text-center text-sm" style={{ color: 'var(--muted)' }}>
+              Only you see the dashed boxes.
+            </p>
+          )}
         </div>
 
         <a href="/" aria-label="Made with Supremo" className="mx-auto mt-10 flex w-fit items-center gap-2 p-3" style={{ color: theme.muted }}>
@@ -286,7 +326,7 @@ function SectionBlock({
       );
 
     case 'social': {
-      const items = (s.items as SocialItem[]).filter((i) => i.value && NETWORKS[i.network]);
+      const items = shownItems(s) as SocialItem[];
       if (!items.length) return null;
       return (
         <Card title={s.title}>
@@ -320,7 +360,7 @@ function SectionBlock({
     }
 
     case 'buttons': {
-      const items = (s.items as ButtonItem[]).filter((i) => i.label && i.url);
+      const items = shownItems(s) as ButtonItem[];
       if (!items.length) return null;
       return (
         <Card title={s.title} bare>
@@ -332,11 +372,11 @@ function SectionBlock({
                   key={it.id}
                   href={it.url}
                   {...ext}
-                  onClick={() => onLink(it.label)}
+                  onClick={() => onLink(it.label || linkName(it.url))}
                   className="flex items-center justify-center gap-2 px-4 py-3.5 text-sm font-medium transition active:scale-[.98]"
                   style={{ background: 'var(--surface)', borderRadius: 'var(--radius)', border: '1px solid color-mix(in srgb, var(--accent) 25%, transparent)' }}
                 >
-                  <Icon size={16} style={{ color: 'var(--accent)' }} /> {it.label}
+                  <Icon size={16} style={{ color: 'var(--accent)' }} /> {it.label || linkName(it.url)}
                 </a>
               );
             })}
@@ -346,7 +386,7 @@ function SectionBlock({
     }
 
     case 'products': {
-      const items = (s.items as ProductItem[]).filter((i) => i.title);
+      const items = shownItems(s) as ProductItem[];
       if (!items.length) return null;
       return (
         <Card title={s.title} bare>
@@ -388,7 +428,7 @@ function SectionBlock({
     }
 
     case 'videos': {
-      const items = (s.items as VideoItem[]).filter((i) => i.url);
+      const items = shownItems(s) as VideoItem[];
       if (!items.length) return null;
       return (
         <Card title={s.title} bare>
@@ -420,7 +460,7 @@ function SectionBlock({
     }
 
     case 'gallery': {
-      const items = (s.items as GalleryItem[]).filter((i) => i.imageUrl);
+      const items = shownItems(s) as GalleryItem[];
       if (!items.length) return null;
       return (
         <Card title={s.title} bare>
@@ -442,7 +482,7 @@ function SectionBlock({
     }
 
     case 'links': {
-      const items = (s.items as LinkItem[]).filter((i) => i.title && i.url);
+      const items = shownItems(s) as LinkItem[];
       if (!items.length) return null;
       return (
         <Card title={s.title}>
@@ -452,14 +492,14 @@ function SectionBlock({
                 key={it.id}
                 href={it.url}
                 {...ext}
-                onClick={() => onLink(it.title)}
+                onClick={() => onLink(it.title || linkName(it.url))}
                 className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
                 style={{ borderColor: 'color-mix(in srgb, var(--muted) 20%, transparent)' }}
               >
                 <span className="grid h-9 w-9 shrink-0 place-items-center" style={{ background: 'var(--bg)', borderRadius: 'var(--radius)', color: 'var(--accent)' }}>
                   {it.kind === 'file' ? <FileText size={16} /> : <LinkIcon size={16} />}
                 </span>
-                <span className="flex-1 text-[15px]">{it.title}</span>
+                <span className="min-w-0 flex-1 truncate text-[15px]">{it.title || linkName(it.url)}</span>
                 {it.kind === 'file' ? <Download size={16} style={{ color: 'var(--muted)' }} /> : <ArrowUpRight size={16} style={{ color: 'var(--muted)' }} />}
               </a>
             ))}

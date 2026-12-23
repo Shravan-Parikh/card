@@ -27,6 +27,13 @@ export class ApiError extends Error {
   }
 }
 
+/** Give up on a stalled connection instead of leaving someone on a spinner. */
+function timeout(ms: number) {
+  const c = new AbortController();
+  setTimeout(() => c.abort(), ms);
+  return c.signal;
+}
+
 const OFFLINE = 'Can’t reach Supremo. Check your connection and try again.';
 const offline = (): never => {
   throw new ApiError(OFFLINE, 0);
@@ -73,7 +80,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (fresh) res = await send(path, init, fresh);
   }
   if (res.status === 204) return {} as T;
-  const text = await res.text();
+  const text = await res.text().catch(offline);
   const data = text ? JSON.parse(text) : {};
   if (!res.ok) throw new ApiError(data.error || `Request failed (${res.status})`, res.status);
   return data as T;
@@ -94,7 +101,7 @@ export const api = {
 
   myProfile: () => request<{ profile: Profile | null }>('/me/profile'),
   saveProfile: (profile: Profile) =>
-    request<{ profile: Profile }>('/me/profile', { method: 'PUT', body: JSON.stringify({ profile }) }),
+    request<{ profile: Profile }>('/me/profile', { method: 'PUT', body: JSON.stringify({ profile }), signal: timeout(25_000) }),
   setSlug: (slug: string) => request<{ slug: string }>('/me/slug', { method: 'PUT', body: JSON.stringify({ slug }) }),
   upload: (blob: Blob, kind: string) =>
     request<{ url: string }>(`/me/uploads?kind=${kind}`, {
@@ -112,7 +119,7 @@ export const api = {
 };
 
 /** Fire-and-forget analytics beacon. Never blocks navigation. */
-export function track(slug: string, type: 'view' | 'click', target = '', source = 'link') {
+export function track(slug: string, type: 'view' | 'click' | 'save', target = '', source = 'link') {
   try {
     const body = JSON.stringify({ type, target, source });
     const url = `${API_BASE}/public/${slug}/events`;

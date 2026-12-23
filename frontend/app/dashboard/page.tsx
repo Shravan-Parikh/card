@@ -30,7 +30,7 @@ import { api, ApiError, profileUrl } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { DEFAULT_CARD, loadCard } from '@/lib/card';
 import { applyEdits, draftKey, forget, keep, kept, type KeptDraft } from '@/lib/keep';
-import type { Profile } from '@/lib/types';
+import type { Profile, Section } from '@/lib/types';
 
 const TABS = [
   { key: 'profile', label: 'Profile', icon: UserIcon, preview: true },
@@ -56,6 +56,7 @@ export default function Dashboard() {
   const [error, setError] = useState('');
   const [mobilePreview, setMobilePreview] = useState(false);
   const [needsSlug, setNeedsSlug] = useState(false);
+  const [openSection, setOpenSection] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
   const latest = useRef<Profile | null>(null);
   latest.current = draft;
@@ -65,6 +66,8 @@ export default function Dashboard() {
   useEffect(() => {
     const sync = () => {
       setTab(tabInUrl());
+      const edit = new URLSearchParams(window.location.search).get('edit');
+      if (edit) setOpenSection(edit);
       setMobilePreview(window.location.hash === '#preview');
     };
     sync();
@@ -75,6 +78,15 @@ export default function Dashboard() {
     if (key !== tab) window.history.pushState(null, '', `/dashboard?tab=${key}`);
     setTab(key);
     window.scrollTo(0, 0);
+  };
+  /** From the preview: jump straight to the section that needs filling in. */
+  const editSection = (s: Section) => {
+    const next: TabKey = s.type === 'contact' ? 'profile' : 'sections';
+    window.history[mobilePreview ? 'replaceState' : 'pushState'](null, '', `/dashboard?tab=${next}`);
+    setMobilePreview(false);
+    setOpenSection(s.id);
+    setTab(next);
+    if (next === 'profile') window.scrollTo(0, 0);
   };
   const openPreview = () => {
     window.history.pushState(null, '', `/dashboard?tab=${tab}#preview`);
@@ -135,7 +147,8 @@ export default function Dashboard() {
     setState('saving');
     setError('');
     try {
-      const { profile } = await api.saveProfile(sent);
+      // Hold the spinner long enough to be seen, so a quick save doesn't just flicker.
+      const [{ profile }] = await Promise.all([api.saveProfile(sent), new Promise((done) => setTimeout(done, 500))]);
       setSavedJson(JSON.stringify(profile));
       // Keep anything typed while the save was on its way.
       setDraft((now) => (now ? applyEdits(profile, { base: sent, draft: now }) : profile));
@@ -262,7 +275,7 @@ export default function Dashboard() {
             </div>
           )}
           {tab === 'profile' && <ProfileTab profile={draft} onChange={setDraft} />}
-          {tab === 'sections' && <SectionsTab profile={draft} onChange={setDraft} />}
+          {tab === 'sections' && <SectionsTab profile={draft} onChange={setDraft} open={openSection} setOpen={setOpenSection} />}
           {tab === 'design' && <DesignTab profile={draft} onChange={setDraft} />}
           {tab === 'card' && (
             <CardTab
@@ -290,7 +303,7 @@ export default function Dashboard() {
         {current.preview && (
           <aside className="hidden xl:block">
             <div className="sticky top-24">
-              <PhoneFrame profile={draft} />
+              <PhoneFrame profile={draft} onEdit={editSection} />
               <p className="mt-3 text-center text-xs text-dim">{dirty ? 'Not saved yet' : 'What a tap opens'}</p>
             </div>
           </aside>
@@ -321,6 +334,14 @@ export default function Dashboard() {
         </button>
       )}
 
+      {state === 'saving' && (
+        <div role="status" className="fixed inset-0 z-[70] grid place-items-center bg-ground/85">
+          <div className="flex flex-col items-center gap-4">
+            <Loader2 size={40} strokeWidth={1.75} className="animate-spin" />
+            <p className="text-[15px]">Saving</p>
+          </div>
+        </div>
+      )}
       {mobilePreview && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black">
           <button
@@ -331,7 +352,7 @@ export default function Dashboard() {
             <X size={18} />
           </button>
           <div className="relative min-h-full">
-            <ProfileView profile={draft} mode="preview" />
+            <ProfileView profile={draft} mode="preview" onEdit={editSection} />
           </div>
         </div>
       )}

@@ -97,12 +97,13 @@ router.get(
     }
     lines.push(await photoLine(p.avatarUrl), 'END:VCARD');
 
-    if (found.uid) {
+    if (found.uid && !req.query.counted) {
       addDoc(EVENTS, { ownerUid: found.uid, type: 'save', target: '', source: '', at: new Date() }).catch(() => {});
     }
     const filename = `${(p.slug || 'contact').replace(/[^a-z0-9-]/gi, '')}.vcf`;
     res.set('Content-Type', 'text/vcard; charset=utf-8');
-    res.set('Content-Disposition', `attachment; filename="${filename}"`);
+    // Inline, so iPhones show the contact card with its save button instead of downloading a file.
+    res.set('Content-Disposition', `inline; filename="${filename}"`);
     res.send(lines.filter(Boolean).join('\r\n'));
   }),
 );
@@ -135,7 +136,7 @@ router.post(
 router.post(
   '/:slug/events',
   handle(async (req, res) => {
-    const type = ['view', 'click'].includes(req.body?.type) ? req.body.type : null;
+    const type = ['view', 'click', 'save'].includes(req.body?.type) ? req.body.type : null;
     if (!type) return res.status(400).json({ error: 'Unknown event' });
     const found = await resolve(req.params.slug);
     if (!found?.uid) return res.status(204).end();

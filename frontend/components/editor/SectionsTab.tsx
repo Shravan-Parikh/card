@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import {
   ChevronDown,
@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { NETWORKS, NETWORK_KEYS } from '@/lib/networks';
 import { BUTTON_ICONS } from '@/components/ProfileView';
+import { ADD_PROMPT, isEmpty, shownItems } from '@/lib/sections';
 import type {
   AnyItem,
   ButtonItem,
@@ -64,14 +65,35 @@ const NEW_ITEM: Record<string, () => AnyItem> = {
   buttons: () => ({ id: rid(), label: '', url: '', icon: 'link' }),
 };
 
-export default function SectionsTab({ profile, onChange }: { profile: Profile; onChange: (p: Profile) => void }) {
-  const [open, setOpen] = useState<string | null>(null);
+export default function SectionsTab({
+  profile,
+  onChange,
+  open,
+  setOpen,
+}: {
+  profile: Profile;
+  onChange: (p: Profile) => void;
+  /** The section being edited, held by the dashboard so the preview can open one. */
+  open: string | null;
+  setOpen: (id: string | null) => void;
+}) {
+  useEffect(() => {
+    if (open) document.getElementById(`section-${open}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, [open]);
+
   const dragFrom = useRef<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
 
   const setSections = (sections: Section[]) => onChange({ ...profile, sections });
   const update = (id: string, patch: Partial<Section>) =>
     setSections(profile.sections.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+  /** Turning on an empty section opens it with a first item ready, so it never looks broken. */
+  const toggle = (s: Section, on: boolean) => {
+    const empty = isEmpty(s, profile);
+    const blank = on && empty && !s.items.length && NEW_ITEM[s.type];
+    update(s.id, { enabled: on, ...(blank ? { items: [blank()] } : {}) });
+    if (on && empty) setOpen(s.id);
+  };
   const move = (from: number, to: number) => {
     if (to < 0 || to >= profile.sections.length || from === to) return;
     const next = [...profile.sections];
@@ -83,7 +105,7 @@ export default function SectionsTab({ profile, onChange }: { profile: Profile; o
   return (
     <div className="space-y-2">
       <p className="mb-4 text-sm text-dim">
-        Turn sections on, drag them into order, and open one to edit it. <span className="text-dim">Save contact and Connect are always shown under your name.</span>
+        Turn a section on and fill it in. Empty ones stay hidden from visitors.
       </p>
       {profile.sections.map((s, i) => {
         const meta = META[s.type];
@@ -92,6 +114,7 @@ export default function SectionsTab({ profile, onChange }: { profile: Profile; o
         return (
           <div
             key={s.id}
+            id={`section-${s.id}`}
             draggable
             onDragStart={() => (dragFrom.current = i)}
             onDragOver={(e) => {
@@ -104,7 +127,7 @@ export default function SectionsTab({ profile, onChange }: { profile: Profile; o
               dragFrom.current = null;
               setDragOver(null);
             }}
-            className={clsx('panel transition', dragOver === i && 'border-fg/60', !s.enabled && 'opacity-70')}
+            className={clsx('panel scroll-mt-32 transition lg:scroll-mt-24', dragOver === i && 'border-fg/60', !s.enabled && 'opacity-70')}
           >
             <div className="flex items-center gap-3 p-3">
               <GripVertical size={16} className="shrink-0 cursor-grab text-dim" />
@@ -113,10 +136,13 @@ export default function SectionsTab({ profile, onChange }: { profile: Profile; o
               </span>
               <button className="min-w-0 flex-1 text-left" onClick={() => setOpen(isOpen ? null : s.id)}>
                 <p className="truncate text-sm font-medium">{s.title || meta.label}</p>
-                <p className="truncate text-xs text-dim">
-                  {meta.label}
-                  {s.items.length ? ` · ${s.items.length} item${s.items.length > 1 ? 's' : ''}` : ''}
-                </p>
+                {s.enabled && isEmpty(s, profile) ? (
+                  <p className="truncate text-sm font-medium underline underline-offset-4">{ADD_PROMPT[s.type]}</p>
+                ) : (
+                  <p className="truncate text-sm text-dim">
+                    {!s.enabled ? 'Off' : shownItems(s).length ? `${shownItems(s).length} added` : 'On your page'}
+                  </p>
+                )}
               </button>
               <div className="flex items-center gap-1 text-dim">
                 <button onClick={() => move(i, i - 1)} className="p-1 hover:text-fg" aria-label="Move up">
@@ -126,7 +152,7 @@ export default function SectionsTab({ profile, onChange }: { profile: Profile; o
                   <ChevronDown size={16} />
                 </button>
               </div>
-              <Toggle on={s.enabled} onChange={(v) => update(s.id, { enabled: v })} label={`Show ${meta.label}`} />
+              <Toggle on={s.enabled} onChange={(v) => toggle(s, v)} label={`Show ${meta.label}`} />
             </div>
             {isOpen && (
               <div className="space-y-4 border-t border-fg/15 p-4">
