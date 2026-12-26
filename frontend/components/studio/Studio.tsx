@@ -84,6 +84,8 @@ export default function Studio({
     onStep(s);
     setSide(s === 'back' ? 'back' : 'front');
   };
+  // A step can also change from outside: a link to it, or the button below.
+  useEffect(() => setSide(step === 'back' ? 'back' : 'front'), [step]);
   // Each step starts at its top.
   const first = useRef(true);
   useEffect(() => {
