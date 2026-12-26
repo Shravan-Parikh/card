@@ -208,7 +208,7 @@ export function ShareTab({
     try {
       const r = await api.setSlug(slug);
       onSlugChanged(r.slug);
-      setSlugMsg({ ok: true, text: 'Username changed. If you already have a card, its chip needs the new link.' });
+      setSlugMsg({ ok: true, text: 'Username changed. Cards with your earlier link still open your page.' });
     } catch (e) {
       setSlugMsg({ ok: false, text: e instanceof Error ? e.message : 'Could not change username' });
     } finally {

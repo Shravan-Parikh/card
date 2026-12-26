@@ -1,0 +1,13 @@
+Typefaces used to engrave cards. All may be used commercially, embedded and shared.
+
+SIL Open Font License 1.1 (https://openfontlicense.org):
+Allura, Anton, Bodoni Moda, Cinzel, Cormorant Garamond, DM Mono, Doto, Geist, Italiana,
+League Gothic, Limelight, Major Mono Display, Marcellus, Megrim, Michroma, Monoton,
+Mrs Saint Delafield, Orbitron, Pinyon Script, Poiret One, Saira Stencil One, Silkscreen,
+Syne, Unbounded, UnifrakturCook.
+
+Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0):
+Homemade Apple, copyright 2010 Font Diner, Inc.
+
+Each belongs to its authors, named inside the font file. Some are weighted for engraving.
+Emblems are from Lucide (ISC License, https://lucide.dev/license).

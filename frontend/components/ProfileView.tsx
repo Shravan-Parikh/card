@@ -24,6 +24,7 @@ import {
 import { Mark, Wordmark } from '@/components/Logo';
 import { api, track, vcardUrl } from '@/lib/api';
 import { embedUrl } from '@/lib/image';
+import { media } from '@/lib/media';
 import { openContact } from '@/lib/contact';
 import { useAuth } from '@/lib/auth';
 import { NETWORKS } from '@/lib/networks';
@@ -129,7 +130,7 @@ export default function ProfileView({
             className="h-44 w-full bg-cover bg-center"
             style={{
               backgroundImage: profile.coverUrl
-                ? `linear-gradient(to bottom, transparent 40%, ${theme.bg}), url(${profile.coverUrl})`
+                ? `linear-gradient(to bottom, transparent 40%, ${theme.bg}), url(${media(profile.coverUrl)})`
                 : `radial-gradient(120% 90% at 20% 0%, ${theme.accent}30, transparent 60%), linear-gradient(${theme.surface}, ${theme.bg})`,
             }}
           />
@@ -149,7 +150,7 @@ export default function ProfileView({
             >
               {profile.avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={profile.avatarUrl} alt={profile.name} className="h-full w-full object-cover" />
+                <img src={media(profile.avatarUrl)} fetchPriority="high" alt={profile.name} className="h-full w-full object-cover" />
               ) : (
                 <span style={{ color: theme.accent }}>{initials(profile.name || '?')}</span>
               )}
@@ -309,7 +310,7 @@ function SectionBlock({
             className="relative flex aspect-[16/7] items-end overflow-hidden bg-cover bg-center p-4"
             style={{
               borderRadius: 'var(--panel)',
-              ...(s.imageUrl ? { backgroundImage: `url(${s.imageUrl})` } : { background: 'var(--accent)' }),
+              ...(s.imageUrl ? { backgroundImage: `url(${media(s.imageUrl)})` } : { background: 'var(--accent)' }),
             }}
           >
             {s.text && (
@@ -402,7 +403,7 @@ function SectionBlock({
               >
                 {it.imageUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={it.imageUrl} alt="" className="aspect-[4/3] w-full object-cover" />
+                  <img src={media(it.imageUrl)} loading="lazy" decoding="async" alt="" className="aspect-[4/3] w-full object-cover" />
                 )}
                 <div className="p-4">
                   <div className="flex items-start justify-between gap-2">
@@ -468,7 +469,7 @@ function SectionBlock({
             {items.map((it) => (
               <figure key={it.id} className="overflow-hidden" style={{ borderRadius: 'var(--field)' }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={it.imageUrl} alt={it.caption} className="aspect-square w-full object-cover" />
+                <img src={media(it.imageUrl)} loading="lazy" decoding="async" alt={it.caption} className="aspect-square w-full object-cover" />
                 {it.caption && (
                   <figcaption className="py-1.5 text-xs" style={{ color: 'var(--muted)' }}>
                     {it.caption}

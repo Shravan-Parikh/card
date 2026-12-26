@@ -1,6 +1,6 @@
 # Supremo
 
-A metal NFC card, in black or silver, that opens a living profile page. Tap the card (or scan the QR on its back), and the owner's page opens in the visitor's browser: photo, bio, socials, products, videos, gallery, files, buttons, a **Save contact** button (vCard) and **Connect** (lead capture). The owner edits it whenever they like; the card only stores a link, so it never needs rewriting.
+A metal NFC card, in your own design, that opens a living profile page. Tap the card (or scan the QR on its back), and the owner's page opens in the visitor's browser: photo, bio, socials, products, videos, gallery, files, buttons, a **Save contact** button (vCard) and **Connect** (lead capture). The owner edits it whenever they like; the card only stores a link, so it never needs rewriting.
 
 ```
 Card/
@@ -18,13 +18,15 @@ Same stack and Firebase project as CS Dashboard (`thrift-store-16ada`). Everythi
 | Area | What it does |
 | --- | --- |
 | Site `/`, `/about` | Marketing pages. The page wears whichever finish the card doesn't |
-| Card designer `/design` | Name, second line, lettering, finish and QR on a live 3D card. No sign-in; kept in the browser, then carried into the account |
+| Card designer `/design` | 566 designs on a live 3D card, all changeable: words, 33 layouts, 26 typefaces, about 95 patterns, logo upload or emblem, QR style and place, 8 metals. No sign-in; kept in the browser, then carried into the account. `/design?d=<id>` opens a design |
+| Ordering `/order`, `/orders` | Proof check, address, then an order the customer can follow. Payment is the one missing piece, see below |
+| Shop `/admin` | Every order: print file, chip link, address, and status from paid to delivered |
 | Public page `/{handle}` | Server-rendered profile, themed; Save contact (vCard with photo), Connect sheet, share button |
 | Ten sections | About, Banner, Social links (18 networks), Products, Videos, Photo gallery, Links & files (PDF upload), Card buttons, Lead capture, Contact |
 | Layouts | Stacked, slider, or 2/3/4 grid per section; drag to reorder; toggle on/off |
 | Design | 8 presets, custom hex on every colour, 6 fonts, 3 button shapes |
-| Card | The same designer against the owner's real link, saved as `card` on the profile (owner-only, stripped from public responses) |
-| Link & QR | NFC link (`?src=nfc`), QR PNG/SVG (`?src=qr`), change handle, publish/hide |
+| Card | The same designer against the owner's real link, saved as `card` on the account (owner-only) |
+| Link & QR | NFC link (`?src=nfc`), QR PNG/SVG (`?src=qr`), change handle (earlier ones keep working, as they may be printed), publish/hide |
 | Leads | Inbox of Connect submissions, CSV export, delete |
 | Insights | Views, clicks, contact saves, leads; per-day chart; NFC vs QR vs link; top links |
 | Demo | `/demo` is a built-in sample profile (no sign-in, nothing stored) |
@@ -70,7 +72,8 @@ Both run on Cloud Run in `thrift-store-16ada`, region `asia-south1` (same as the
 | `card-api` | https://card-api-185566486197.asia-south1.run.app |
 
 ```bash
-# API — env: FIREBASE_API_KEY, FIREBASE_PROJECT_ID, FIREBASE_STORAGE_BUCKET, CORS_ORIGIN
+# API — env: FIREBASE_API_KEY, FIREBASE_PROJECT_ID, FIREBASE_STORAGE_BUCKET, CORS_ORIGIN,
+#            and for orders: ADMIN_UIDS, CARD_PRICE, SITE_URL (see .env.example)
 cd backend && gcloud run deploy card-api --source . --region asia-south1 --allow-unauthenticated
 
 # Site — NEXT_PUBLIC_* are baked in at build time from frontend/.env.production
@@ -79,17 +82,55 @@ cd frontend && gcloud run deploy card-web --source . --region asia-south1 --allo
 
 `CORS_ORIGIN` on `card-api` must list the site's origin. If you add a custom domain, add it there and update `NEXT_PUBLIC_SITE_URL` in `.env.production` (that is the link written to NFC cards).
 
-## Not built yet
+## Card designs
 
-Ordering and payment. The site says ordering isn't open. `drawFace()` in `frontend/lib/card.ts` draws both faces for the preview, and is the place to export an engraving file from.
+Everything is in `frontend/lib/card/`, drawn as outlines in millimetres from one source, so the 3D card, the thumbnails and the print file can't disagree.
+
+| File | What's in it |
+| --- | --- |
+| `designs.ts` | The catalogue. Add a line to add a design |
+| `art.ts` | Patterns |
+| `layouts.ts` | Where the words go |
+| `lettering.ts` | Typefaces (`public/fonts`, open licences) turned into outlines |
+| `compose.ts` | Puts a face together. Artwork is cleared from around words and the QR code |
+| `logo.ts` | Traces an uploaded logo |
+| `print.ts` | The PDF and SVG for the printer |
+
+Words that don't fit a layout move to the back, and the designer says so. A QR code that phones would struggle with (on graphite, or with a logo inside) always gets a solid panel. Only Latin letters can be engraved so far.
+
+## Orders and the print file
+
+`awaiting_payment → paid → printing → shipped → delivered`, or `cancelled`.
+
+When someone places an order, the API freezes the design and link into `card_orders`, has the website draw the PDF (`/print`), and keeps it beside the order. On `/admin`, open the order and download it:
+
+- Pages 1 and 2: front and back at 85.6 × 54 mm with 2 mm bleed, trim box and crop marks. Solid black is where colour or the laser goes; white is bare metal. All text is outlined.
+- Page 3: metal, colour, quantity, size, and the links for the chip and the QR.
+- An SVG of each side is there too, for laser engravers.
+
+Orders are written with the API's own Google identity, so a customer can't edit one or mark it paid. On Cloud Run that needs no key. To try ordering on your own machine, start the API with `GOOGLE_ACCESS_TOKEN=$(gcloud auth print-access-token)`, but note that this writes to the real database.
+
+To open `/admin`, put your account id in `ADMIN_UIDS`. The page shows you your id if you're not on the list.
+
+### Adding payment
+
+Only `backend/src/payments.js` changes; its header has the steps. Set `CARD_PRICE`, return the provider's payment link from `startPayment()`, and check its webhook in `readPayment()`. Orders, amounts, "paid" and the print file already work around it. Until then, `/admin` has a **Mark as paid** button for money received by UPI or bank transfer.
+
+## Keeping taps fast
+
+The database is in the US, so asking it takes one to two seconds. A tap doesn't: the API keeps pages in memory (`pages.js`) and loads them all when it starts, the site keeps the finished page, and both refresh in the background. Saving updates them at once. Photos on the first screen come from the site itself (`/media`).
+
+What's left is a server that has gone to sleep. Call `/awake` every five minutes (Cloud Scheduler), or set `--min-instances 1` on both services.
 
 ## Data model
 
 | Collection | Key | Who can read / write |
 | --- | --- | --- |
-| `card_users/{uid}` | account | owner |
+| `card_users/{uid}` | account, `card` design, earlier handles | owner |
 | `card_slugs/{handle}` | `{ uid }` | anyone reads; owner claims/releases |
 | `card_profiles/{uid}` | the page | public when `published`; owner writes |
 | `card_leads/{id}` | Connect submissions | anyone creates; owner reads/deletes |
 | `card_events/{id}` | view / click / save / lead | anyone creates; owner reads |
+| `card_orders/{number}` | order, frozen design, address, payment | the API only; no rule, so everyone else is refused |
+| `card_order_files/{number}` | print file (PDF) | the API only. Not in Storage, because this project's bucket is publicly readable |
 | Storage `card/{uid}/*` | images, PDFs | public read; owner uploads (≤10 MB, image/PDF) |

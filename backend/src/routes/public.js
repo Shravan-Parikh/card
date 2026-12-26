@@ -3,38 +3,21 @@
  * Firestore calls carry no token, so only what the rules make public is reachable.
  */
 import { Router } from 'express';
-import { getDoc, addDoc, FirebaseError } from '../firebase.js';
-import { normaliseSlug, publicProfile } from '../profile.js';
-import { DEMO_PROFILE } from '../demo.js';
-import { PROFILES, SLUGS } from './auth.js';
+import { addDoc } from '../firebase.js';
+import { findPage } from '../pages.js';
+import { publicProfile } from '../profile.js';
 import { LEADS, EVENTS } from './me.js';
 import { handle } from './util.js';
 
 const router = Router();
 
-/** slug → { uid, profile }, or null when missing or unpublished. */
-async function resolve(rawSlug) {
-  const slug = normaliseSlug(rawSlug);
-  if (slug === 'demo') return { uid: null, profile: DEMO_PROFILE };
-  const ref = await getDoc(SLUGS, slug);
-  if (!ref?.uid) return null;
-  try {
-    const profile = await getDoc(PROFILES, ref.uid);
-    if (!profile || profile.published === false) return null;
-    return { uid: ref.uid, profile };
-  } catch (e) {
-    // Rules deny reads of unpublished profiles: treat as not found.
-    if (e instanceof FirebaseError && e.status === 403) return null;
-    throw e;
-  }
-}
-
 router.get(
   '/:slug',
   handle(async (req, res) => {
-    const found = await resolve(req.params.slug);
-    if (!found) return res.status(404).json({ error: 'Profile not found' });
+    const found = await findPage(req.params.slug);
     res.set('Cache-Control', 'no-store');
+    // Our website asks softly: it keeps answers, and can only keep a "no" that isn't an error.
+    if (!found) return req.query.soft ? res.json({ profile: null }) : res.status(404).json({ error: 'Profile not found' });
     res.json({ profile: publicProfile(found.profile) });
   }),
 );
@@ -67,7 +50,7 @@ function socialUrl(network, value) {
 router.get(
   '/:slug/vcard',
   handle(async (req, res) => {
-    const found = await resolve(req.params.slug);
+    const found = await findPage(req.params.slug);
     if (!found) return res.status(404).json({ error: 'Profile not found' });
     const p = found.profile;
     const [first, ...rest] = String(p.name || '').replace(/^(Adv\.|Dr\.|Mr\.|Ms\.|Mrs\.)\s+/i, '').split(' ');
@@ -121,7 +104,7 @@ router.post(
     if (!name || (!phone && !email)) {
       return res.status(400).json({ error: 'Add your name and a phone number or email' });
     }
-    const found = await resolve(req.params.slug);
+    const found = await findPage(req.params.slug);
     if (!found) return res.status(404).json({ error: 'Profile not found' });
     if (!found.uid) return res.status(201).json({ ok: true, demo: true });
 
@@ -138,7 +121,7 @@ router.post(
   handle(async (req, res) => {
     const type = ['view', 'click', 'save'].includes(req.body?.type) ? req.body.type : null;
     if (!type) return res.status(400).json({ error: 'Unknown event' });
-    const found = await resolve(req.params.slug);
+    const found = await findPage(req.params.slug);
     if (!found?.uid) return res.status(204).end();
     const source = ['nfc', 'qr', 'link'].includes(req.body?.source) ? req.body.source : 'link';
     await addDoc(EVENTS, {

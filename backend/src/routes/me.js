@@ -14,6 +14,8 @@ import {
 } from '../firebase.js';
 import { requireAuth } from '../middleware/auth.js';
 import { defaultProfile, normaliseSlug, sanitiseProfile, slugProblem } from '../profile.js';
+import { pageSaved } from '../pages.js';
+import { cleanCard } from '../card.js';
 import { USERS, PROFILES, SLUGS } from './auth.js';
 import { handle } from './util.js';
 
@@ -28,8 +30,9 @@ export const EVENTS = 'card_events';
 router.get(
   '/profile',
   handle(async (req, res) => {
-    const profile = await getDoc(PROFILES, req.user.uid, req.idToken);
-    res.json({ profile: profile || null });
+    const [profile, user] = await Promise.all([getDoc(PROFILES, req.user.uid, req.idToken), getDoc(USERS, req.user.uid, req.idToken)]);
+    // The card lives with the account, which only its owner can read. Older ones are still on the page.
+    res.json({ profile: profile && { ...profile, card: user?.card || profile.card || null } });
   }),
 );
 
@@ -38,13 +41,25 @@ router.put(
   handle(async (req, res) => {
     const existing = await getDoc(PROFILES, req.user.uid, req.idToken);
     if (!existing) return res.status(409).json({ error: 'Pick a username first' });
-    const clean = sanitiseProfile(req.body?.profile || {});
-    const saved = await setDoc(PROFILES, req.user.uid, clean, req.idToken);
-    res.json({ profile: { ...existing, ...saved } });
+    const input = req.body?.profile || {};
+    const clean = sanitiseProfile(input);
+    const card = cleanCard(input.card);
+    const [saved] = await Promise.all([
+      setDoc(PROFILES, req.user.uid, { ...clean, ...(existing.card && card ? { card: null } : {}) }, req.idToken),
+      card && setDoc(USERS, req.user.uid, { card }, req.idToken),
+    ]);
+    const profile = { ...existing, ...saved };
+    pageSaved(req.user.uid, profile);
+    res.json({ profile: { ...profile, card: card || existing.card || null } });
   }),
 );
 
-/** Claim or change the handle (the part after the domain in the card's URL). */
+const MAX_OLD_SLUGS = 10;
+
+/**
+ * Claim or change the handle (the part after the domain in the card's URL).
+ * Earlier ones stay theirs and keep working: they may be printed on a card.
+ */
 router.put(
   '/slug',
   handle(async (req, res) => {
@@ -55,11 +70,13 @@ router.put(
     const user = (await getDoc(USERS, req.user.uid, req.idToken)) || {};
     if (user.slug === slug) return res.json({ slug });
 
-    const claimed = await createDocIfAbsent(SLUGS, slug, { uid: req.user.uid, createdAt: new Date() }, req.idToken);
-    if (!claimed) return res.status(409).json({ error: 'That username is already taken' });
-    if (user.slug) await deleteDoc(SLUGS, user.slug, req.idToken).catch(() => {});
+    const oldSlugs = [...new Set([...(user.oldSlugs || []), user.slug].filter((s) => s && s !== slug))];
+    if (oldSlugs.length > MAX_OLD_SLUGS) return res.status(409).json({ error: 'You’ve changed your username too many times. Go back to an earlier one, or contact us.' });
+    const claim = await getDoc(SLUGS, slug);
+    const mine = claim ? claim.uid === req.user.uid : await createDocIfAbsent(SLUGS, slug, { uid: req.user.uid, createdAt: new Date() }, req.idToken);
+    if (!mine) return res.status(409).json({ error: 'That username is already taken' });
 
-    await setDoc(USERS, req.user.uid, { slug }, req.idToken);
+    await setDoc(USERS, req.user.uid, { slug, oldSlugs }, req.idToken);
     const profile = await getDoc(PROFILES, req.user.uid, req.idToken);
     if (profile) await setDoc(PROFILES, req.user.uid, { slug }, req.idToken);
     else {

@@ -7,6 +7,7 @@ import { Loader2 } from 'lucide-react';
 import AuthShell from '@/components/AuthShell';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { afterSignIn, useNextQuery } from '@/lib/next';
 
 export default function LoginPage() {
   const { login, user } = useAuth();
@@ -18,7 +19,7 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (user) router.replace('/dashboard');
+    if (user) router.replace(afterSignIn('/dashboard'));
   }, [user, router]);
 
   const submit = async (e: React.FormEvent) => {
@@ -27,7 +28,7 @@ export default function LoginPage() {
     setError('');
     try {
       await login(email, password);
-      router.push('/dashboard');
+      router.push(afterSignIn('/dashboard'));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign-in failed');
     } finally {
@@ -35,6 +36,7 @@ export default function LoginPage() {
     }
   };
 
+  const next = useNextQuery();
   const forgot = async () => {
     if (!email) return setError('Enter your email first');
     const r = await api.forgot(email).catch((e) => ({ message: e.message }));
@@ -55,7 +57,7 @@ export default function LoginPage() {
           <button type="button" onClick={forgot} className="hover:text-fg">
             Forgot password?
           </button>
-          <Link href="/signup" className="hover:text-fg">
+          <Link href={`/signup${next}`} className="hover:text-fg">
             Create an account
           </Link>
         </div>

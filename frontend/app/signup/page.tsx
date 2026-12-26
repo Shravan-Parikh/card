@@ -8,6 +8,8 @@ import AuthShell from '@/components/AuthShell';
 import UsernameField from '@/components/UsernameField';
 import { useAuth } from '@/lib/auth';
 import { loadCard, toHandle } from '@/lib/card';
+import { refreshPage } from '@/lib/api';
+import { afterSignIn, useNextQuery } from '@/lib/next';
 import { forget, keep, kept } from '@/lib/keep';
 
 const FORM_KEY = 'supremo_signup';
@@ -21,7 +23,7 @@ export default function SignupPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (user) router.replace(loadCard() ? '/dashboard?tab=card&from=design' : '/dashboard');
+    if (user) router.replace(afterSignIn());
   }, [user, router]);
 
   // Arriving from the card designer: start with the name they engraved.
@@ -46,9 +48,11 @@ export default function SignupPage() {
     setBusy(true);
     setError('');
     try {
-      await register({ ...form, slug: form.slug.replace(/-$/, '') });
+      const slug = form.slug.replace(/-$/, '');
+      await register({ ...form, slug });
+      refreshPage(slug); // it may have been tried, and remembered as empty, before it existed
       forget(FORM_KEY);
-      router.push(loadCard() ? '/dashboard?tab=card&from=design' : '/dashboard');
+      router.push(afterSignIn());
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign-up failed');
     } finally {
@@ -56,6 +60,7 @@ export default function SignupPage() {
     }
   };
 
+  const next = useNextQuery();
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
 
   return (
@@ -90,7 +95,7 @@ export default function SignupPage() {
         </button>
         <p className="text-center text-sm text-dim">
           Have an account?{' '}
-          <Link href="/login" className="text-fg">
+          <Link href={`/login${next}`} className="text-fg">
             Sign in
           </Link>
         </p>

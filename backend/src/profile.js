@@ -34,6 +34,7 @@ export const NETWORKS = [
 export const RESERVED_SLUGS = new Set([
   'api', 'login', 'signup', 'register', 'dashboard', 'admin', 'settings', 'demo',
   'about', 'design', 'order', 'orders', 'card', 'cards', 'supremo', 'pricing', 'help', 'support', 'terms', 'privacy', 'c', 'u', 'p',
+  'media', 'fonts', 'refresh', 'awake', 'designs', 'studio', 'checkout', 'shop', 'print', 'account',
   'static', 'public', 'assets', 'favicon.ico', 'robots.txt', 'sitemap.xml',
 ]);
 
@@ -175,18 +176,6 @@ function cleanSection(s = {}) {
   return out;
 }
 
-/** The physical card the owner designed. Null until they've been to the designer. */
-function cleanCard(c) {
-  if (!c || typeof c !== 'object') return null;
-  return {
-    name: str(c.name, 32),
-    line: str(c.line, 40),
-    finish: oneOf(c.finish, ['black', 'silver'], 'black'),
-    lettering: oneOf(c.lettering, ['plain', 'dot'], 'plain'),
-    qr: c.qr !== false,
-  };
-}
-
 /** Turn an editor payload into the fields we are willing to store. */
 export function sanitiseProfile(input = {}) {
   const t = input.theme || {};
@@ -216,7 +205,6 @@ export function sanitiseProfile(input = {}) {
     sections: Array.isArray(input.sections)
       ? input.sections.slice(0, 30).map(cleanSection).filter(Boolean)
       : [],
-    ...(input.card ? { card: cleanCard(input.card) } : {}),
     updatedAt: new Date(),
   };
 }

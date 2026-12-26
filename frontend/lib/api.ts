@@ -1,4 +1,5 @@
-import type { Lead, Profile, Stats, User } from './types';
+import type { CardDesign } from './card';
+import type { Delivery, Lead, Order, OrderTerms, Payment, Profile, Stats, User } from './types';
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:4000/api';
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
@@ -73,12 +74,17 @@ async function send(path: string, init: RequestInit, token: string | null) {
   return fetch(`${API_BASE}${path}`, { ...init, headers }).catch(offline);
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function call(path: string, init: RequestInit = {}) {
   let res = await send(path, init, getToken());
   if (res.status === 401 && getRefreshToken()) {
     const fresh = await refreshSession();
     if (fresh) res = await send(path, init, fresh);
   }
+  return res;
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await call(path, init);
   if (res.status === 204) return {} as T;
   const text = await res.text().catch(offline);
   const data = text ? JSON.parse(text) : {};
@@ -113,10 +119,31 @@ export const api = {
   deleteLead: (id: string) => request<{ ok: boolean }>(`/me/leads/${id}`, { method: 'DELETE' }),
   stats: (days = 30) => request<Stats>(`/me/stats?days=${days}`),
 
+  orderTerms: () => request<OrderTerms>('/orders/terms'),
+  orders: () => request<{ orders: Order[] }>('/orders'),
+  order: (number: string) => request<{ order: Order }>(`/orders/${number}`),
+  placeOrder: (body: { key: string; design: CardDesign; quantity: number; delivery: Delivery }) =>
+    request<{ order: Order; payment: Payment }>('/orders', { method: 'POST', body: JSON.stringify(body), signal: timeout(45_000) }),
+  payOrder: (number: string) => request<{ payment: Payment }>(`/orders/${number}/pay`, { method: 'POST' }),
+  cancelOrder: (number: string) => request<{ order: Order }>(`/orders/${number}/cancel`, { method: 'POST' }),
+
+  // For whoever runs the shop
+  allOrders: () => request<{ orders: Order[] }>('/orders/all'),
+  updateOrder: (number: string, body: { status?: string; tracking?: string; note?: string }) =>
+    request<{ order: Order }>(`/orders/${number}`, { method: 'PUT', body: JSON.stringify(body) }),
+  orderFile: async (number: string) => {
+    const res = await call(`/orders/${number}/file`);
+    if (!res.ok) throw new ApiError((await res.json().catch(() => ({}))).error || 'Couldn’t get the print file', res.status);
+    return res.blob();
+  },
+
   // Public (no token needed)
   submitLead: (slug: string, body: { name: string; phone: string; email: string; note: string }) =>
     request<{ ok: boolean }>(`/public/${slug}/leads`, { method: 'POST', body: JSON.stringify(body) }),
 };
+
+/** Tell the website a page changed, so it swaps in the new version straight away. */
+export const refreshPage = (slug: string) => void fetch(`/refresh/${slug}`, { method: 'POST', keepalive: true }).catch(() => {});
 
 /** Fire-and-forget analytics beacon. Never blocks navigation. */
 export function track(slug: string, type: 'view' | 'click' | 'save', target = '', source = 'link') {

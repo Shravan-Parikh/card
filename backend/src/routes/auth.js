@@ -7,8 +7,9 @@ import {
   getDoc,
   setDoc,
   createDocIfAbsent,
+  verifyIdToken,
 } from '../firebase.js';
-import { requireAuth } from '../middleware/auth.js';
+import { isAdmin, requireAuth } from '../middleware/auth.js';
 import { defaultProfile, normaliseSlug, slugProblem } from '../profile.js';
 import { handle } from './util.js';
 
@@ -18,7 +19,7 @@ export const USERS = 'card_users';
 export const PROFILES = 'card_profiles';
 export const SLUGS = 'card_slugs';
 
-const publicUser = (u) => ({ id: u.uid, name: u.name || '', email: u.email || '', slug: u.slug || '' });
+const publicUser = (u) => ({ id: u.uid, name: u.name || '', email: u.email || '', slug: u.slug || '', ...(isAdmin(u.uid) ? { admin: true } : {}) });
 
 const session = (auth, user) => ({
   token: auth.idToken,
@@ -34,7 +35,10 @@ router.get(
     const slug = normaliseSlug(req.params.slug);
     const problem = slugProblem(slug);
     if (problem) return res.json({ slug, available: false, reason: problem });
-    const taken = await getDoc(SLUGS, slug);
+    const token = (req.headers.authorization || '').replace(/^Bearer /, '');
+    const [claim, me] = await Promise.all([getDoc(SLUGS, slug), token ? verifyIdToken(token).catch(() => null) : null]);
+    // Someone's own earlier username is still theirs to go back to.
+    const taken = claim && claim.uid !== me?.sub;
     res.json({ slug, available: !taken, reason: taken ? 'Already taken' : null });
   }),
 );

@@ -1,4 +1,5 @@
 import { verifyIdToken, FirebaseError } from '../firebase.js';
+import { config } from '../config.js';
 
 /**
  * Requires a valid Firebase ID token. Attaches:
@@ -24,3 +25,8 @@ export async function requireAuth(req, res, next) {
     return res.status(status).json({ error: e.message || 'Invalid or expired token' });
   }
 }
+
+export const isAdmin = (uid) => config.adminUids.includes(uid);
+
+/** For the people who run the shop. Goes after requireAuth. */
+export const requireAdmin = (req, res, next) => (isAdmin(req.user.uid) ? next() : res.status(403).json({ error: 'You don’t have access to this' }));

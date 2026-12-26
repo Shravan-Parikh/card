@@ -2,18 +2,12 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import ProfileFonts from '@/components/ProfileFonts';
 import ProfileView from '@/components/ProfileView';
-import { API_BASE } from '@/lib/api';
-import type { Profile } from '@/lib/types';
-
-/** Server-side fetch, so the page arrives fully rendered on a freshly tapped phone. */
-async function load(slug: string): Promise<Profile | null> {
-  const res = await fetch(`${API_BASE}/public/${encodeURIComponent(slug)}`, { cache: 'no-store' }).catch(() => null);
-  if (!res?.ok) return null;
-  return (await res.json()).profile as Profile;
-}
+import { preload } from 'react-dom';
+import { media } from '@/lib/media';
+import { loadProfile, warmMedia } from '@/lib/server';
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
-  const p = await load(params.slug);
+  const p = await loadProfile(params.slug);
   if (!p) return { title: 'Not found · Supremo' };
   const description = [p.headline, p.company].filter(Boolean).join(' · ') || 'Tap to connect';
   return {
@@ -30,8 +24,11 @@ export default async function Page({
   params: { slug: string };
   searchParams: { src?: string };
 }) {
-  const profile = await load(params.slug);
+  const profile = await loadProfile(params.slug);
   if (!profile) notFound();
+  void warmMedia(profile);
+  if (profile.avatarUrl) preload(media(profile.avatarUrl), { as: 'image', fetchPriority: 'high' });
+  if (profile.coverUrl) preload(media(profile.coverUrl), { as: 'image', fetchPriority: 'high' });
   // The NFC chip stores ?src=nfc, the printed QR ?src=qr, so stats can tell them apart.
   const source = ['nfc', 'qr'].includes(searchParams.src || '') ? searchParams.src! : 'link';
   return (

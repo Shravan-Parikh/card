@@ -53,6 +53,9 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // card_orders and card_order_files have no rule on purpose. Orders hold addresses and payment status,
+    // so only the API's own identity may touch them, and that isn't subject to rules.
+
     // Page views / link clicks / contact saves. Append-only; owner reads.
     match /card_events/{id} {
       allow create: if request.resource.data.keys().hasOnly(['ownerUid', 'type', 'target', 'source', 'at'])

@@ -7,7 +7,7 @@ import { SiteFooter, SiteHeader } from '@/components/Site';
 export const metadata: Metadata = { title: 'About Supremo' };
 
 const PARTS = [
-  ['The card', 'Metal, in black or silver, engraved with your name. A chip inside holds one link: yours.'],
+  ['The card', 'Metal, in the colour and design you choose, with your name on it. A chip inside holds one link: yours.'],
   ['The page', 'What that link opens. Your number, links, photos and work, laid out the way you want.'],
   ['The mark', 'Two lines that trade places. One is you, the other is whoever you just met.'],
 ];

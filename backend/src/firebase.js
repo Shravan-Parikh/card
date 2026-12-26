@@ -10,8 +10,8 @@
  *   - ID tokens are verified locally against Google's public certs — no network
  *     round-trip per request.
  *
- * If this ever needs privileged server-side writes (cron jobs, backfills),
- * that's the point to switch to firebase-admin with a service account.
+ * Card orders are the exception: customers mustn't be able to edit those, so
+ * they're written with the server's own identity (see serverToken).
  *
  * Every collection this file touches is prefixed `card_` so the existing
  * collections in the shared Firebase project are never read or written.
@@ -199,6 +199,7 @@ export async function verifyIdToken(token) {
 function encodeValue(v) {
   if (v === null || v === undefined) return { nullValue: null };
   if (v instanceof Date) return { timestampValue: v.toISOString() };
+  if (Buffer.isBuffer(v)) return { bytesValue: v.toString('base64') };
   if (typeof v === 'boolean') return { booleanValue: v };
   if (typeof v === 'number') {
     return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
@@ -223,6 +224,7 @@ function decodeValue(v) {
   if ('integerValue' in v) return Number(v.integerValue);
   if ('doubleValue' in v) return Number(v.doubleValue);
   if ('timestampValue' in v) return v.timestampValue;
+  if ('bytesValue' in v) return Buffer.from(v.bytesValue, 'base64');
   if ('arrayValue' in v) return (v.arrayValue.values || []).map(decodeValue);
   if ('mapValue' in v) return decodeFields(v.mapValue.fields || {});
   return null;
@@ -380,4 +382,30 @@ export async function uploadObject(path, buffer, contentType, idToken) {
   }
   const token = String(data.downloadTokens || '').split(',')[0];
   return `${STORAGE}/${bucket}/o/${encodeURIComponent(path)}?alt=media${token ? `&token=${token}` : ''}`;
+}
+
+// ---------------------------------------------------------------------------
+// The server's own identity — for orders, which customers must not be able to edit
+// ---------------------------------------------------------------------------
+
+let own = { token: '', until: 0 };
+
+/**
+ * On Cloud Run, Google hands the running service a short-lived token, so there is
+ * no key to store. Pass it wherever an ID token goes. It is not subject to
+ * security rules, so check who's asking before using it.
+ *
+ * On your own machine: GOOGLE_ACCESS_TOKEN=$(gcloud auth print-access-token)
+ */
+export async function serverToken() {
+  if (process.env.GOOGLE_ACCESS_TOKEN) return process.env.GOOGLE_ACCESS_TOKEN;
+  if (Date.now() < own.until) return own.token;
+  const res = await fetch('http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token', {
+    headers: { 'Metadata-Flavor': 'Google' },
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => null);
+  if (!res?.ok) throw new FirebaseError('Orders aren’t available right now', 503, 'NO_SERVER_IDENTITY');
+  const t = await res.json();
+  own = { token: t.access_token, until: Date.now() + (t.expires_in - 120) * 1000 };
+  return own.token;
 }

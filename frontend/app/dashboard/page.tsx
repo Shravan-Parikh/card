@@ -26,9 +26,9 @@ import ProfileFonts from '@/components/ProfileFonts';
 import SectionsTab from '@/components/editor/SectionsTab';
 import { DesignTab, InsightsTab, LeadsTab, ProfileTab, ShareTab } from '@/components/editor/tabs';
 import UsernameField from '@/components/UsernameField';
-import { api, ApiError, profileUrl } from '@/lib/api';
+import { api, ApiError, profileUrl, refreshPage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { DEFAULT_CARD, loadCard } from '@/lib/card';
+import { DEFAULT_CARD, LINE_MAX, NAME_MAX, loadCard, readCard, storeCard } from '@/lib/card';
 import { applyEdits, draftKey, forget, keep, kept, type KeptDraft } from '@/lib/keep';
 import type { Profile, Section } from '@/lib/types';
 
@@ -108,6 +108,7 @@ export default function Dashboard() {
         return;
       }
       setNeedsSlug(false);
+      refreshPage(profile.slug);
       setSavedJson(JSON.stringify(profile));
 
       // Bring back anything they hadn't saved.
@@ -149,6 +150,7 @@ export default function Dashboard() {
     try {
       // Hold the spinner long enough to be seen, so a quick save doesn't just flicker.
       const [{ profile }] = await Promise.all([api.saveProfile(sent), new Promise((done) => setTimeout(done, 500))]);
+      refreshPage(profile.slug);
       setSavedJson(JSON.stringify(profile));
       // Keep anything typed while the save was on its way.
       setDraft((now) => (now ? applyEdits(profile, { base: sent, draft: now }) : profile));
@@ -280,8 +282,13 @@ export default function Dashboard() {
           {tab === 'card' && (
             <CardTab
               slug={draft.slug}
-              design={draft.card || { ...DEFAULT_CARD, name: draft.name.slice(0, 32) }}
+              design={readCard(draft.card) || { ...DEFAULT_CARD, name: draft.name.slice(0, NAME_MAX), line: draft.headline.length <= LINE_MAX ? draft.headline : '' }}
               onChange={(card) => setDraft({ ...draft, card })}
+              admin={user.admin}
+              onOrder={(card) => {
+                storeCard(card);
+                router.push('/order');
+              }}
             />
           )}
           {tab === 'share' && (
@@ -289,6 +296,8 @@ export default function Dashboard() {
               profile={draft}
               onChange={setDraft}
               onSlugChanged={(slug) => {
+                refreshPage(user.slug);
+                refreshPage(slug);
                 setDraft({ ...draft, slug });
                 setSavedJson(JSON.stringify({ ...JSON.parse(savedJson), slug }));
                 setUser({ ...user, slug });
@@ -382,6 +391,7 @@ function ClaimHandle({ onDone }: { onDone: (slug: string) => void }) {
           setError('');
           try {
             const r = await api.setSlug(slug);
+            refreshPage(r.slug);
             onDone(r.slug);
           } catch (err) {
             setError(err instanceof Error ? err.message : 'Could not save that username');

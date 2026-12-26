@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { DEFAULT_CARD, loadCard, storeCard, type CardDesign } from './card';
+import { DEFAULT_CARD, FINISHES, loadCard, storeCard, type CardDesign } from './card';
 
 /** The visitor's card design, remembered on this device between pages. */
 export function useStoredCard() {
@@ -21,4 +21,4 @@ export function useStoredCard() {
 }
 
 /** The page wears the finish the card doesn't, so the card always stands out. */
-export const toneFor = (d: CardDesign) => (d.finish === 'black' ? 'silver' : 'black');
+export const toneFor = (d: CardDesign) => (FINISHES[d.finish].dark ? 'silver' : 'black');

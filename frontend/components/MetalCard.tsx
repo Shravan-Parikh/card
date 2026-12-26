@@ -2,7 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { CARD_MM, cardLabel, drawFace, loadCardFonts, type CardDesign, type Layer, type Side } from '@/lib/card';
+import { CARD_MM, FINISHES, cardLabel, inkOf, type CardDesign, type Side } from '@/lib/card';
+import { composeFace } from '@/lib/card/compose';
+import type { Prim } from '@/lib/card/geometry';
+import { loadFaces } from '@/lib/card/lettering';
+import { drawFace, type Layer } from '@/lib/card/render';
+import CardFace from './CardFace';
 
 const TEX_W = 1712;
 const TEX_H = 1080;
@@ -11,6 +16,8 @@ const LAYERS: Layer[] = ['color', 'rough', 'depth'];
 interface Scene {
   engrave: (d: CardDesign, url: string) => void;
   setSide: (s: Side) => void;
+  /** One full turn, for changing design mid-spin. */
+  twirl: () => void;
   dispose: () => void;
 }
 
@@ -25,6 +32,7 @@ export default function MetalCard({
   side = 'front',
   onSide,
   pose = 'angled',
+  twirl = false,
   className,
 }: {
   design: CardDesign;
@@ -34,6 +42,8 @@ export default function MetalCard({
   /** Called when someone turns the card over by hand. */
   onSide?: (s: Side) => void;
   pose?: 'angled' | 'flat';
+  /** Spin when the design is swapped for another. */
+  twirl?: boolean;
   className?: string;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -45,7 +55,7 @@ export default function MetalCard({
   useEffect(() => {
     let gone = false;
     (async () => {
-      const [three] = await Promise.all([import('three'), loadCardFonts()]);
+      const [three] = await Promise.all([import('three'), loadFaces(latest.current.design.face).catch(() => {})]);
       if (gone || !host.current) return;
       try {
         scene.current = build(three, host.current, pose, (s) => latest.current.onSide?.(s));
@@ -63,11 +73,28 @@ export default function MetalCard({
     };
   }, [pose]);
 
-  const { name, line, finish, lettering, qr } = design;
+  // Re-engrave on any change, once the lettering it needs has arrived.
+  const look = JSON.stringify(design);
+  const worn = useRef(design.design);
   useEffect(() => {
-    const id = requestAnimationFrame(() => scene.current?.engrave(latest.current.design, latest.current.url));
-    return () => cancelAnimationFrame(id);
-  }, [name, line, finish, lettering, qr, url]);
+    let id = 0;
+    let gone = false;
+    loadFaces(latest.current.design.face)
+      .catch(() => {})
+      .then(() => {
+        if (gone) return;
+        const swap = () => scene.current?.engrave(latest.current.design, latest.current.url);
+        if (twirl && scene.current && worn.current !== latest.current.design.design) {
+          scene.current.twirl();
+          id = window.setTimeout(swap, 130); // while the card is edge-on
+        } else id = window.setTimeout(swap, 0);
+        worn.current = latest.current.design.design;
+      });
+    return () => {
+      gone = true;
+      clearTimeout(id);
+    };
+  }, [look, url, twirl]);
 
   useEffect(() => scene.current?.setSide(side), [side]);
 
@@ -82,20 +109,11 @@ export default function MetalCard({
           state === 'ready' ? 'opacity-100' : 'opacity-0',
         )}
       />
-      {state === 'flat' && <FlatCard design={design} url={url} side={side} />}
-    </div>
-  );
-}
-
-function FlatCard({ design, url, side }: { design: CardDesign; url: string; side: Side }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const ctx = ref.current?.getContext('2d');
-    if (ctx) drawFace(ctx, side, design, url, 'color');
-  }, [design, url, side]);
-  return (
-    <div className="absolute inset-0 grid place-items-center">
-      <canvas ref={ref} width={TEX_W} height={TEX_H} className="w-[82%] max-w-xl rounded-[3.7%/5.9%] shadow-2xl" />
+      {state === 'flat' && (
+        <div className="absolute inset-0 grid place-items-center">
+          <CardFace design={design} url={url} side={side} px={1400} className="w-[82%] max-w-xl shadow-2xl" />
+        </div>
+      )}
     </div>
   );
 }
@@ -261,6 +279,9 @@ function build(T: Three, el: HTMLElement, pose: 'angled' | 'flat', onSide: (s: S
   el.addEventListener('pointerup', onUp);
   el.addEventListener('pointercancel', onUp);
 
+  /** What each side shows now, so only a side that changed is drawn again. */
+  const shown: Partial<Record<Side, { prims: Prim[]; look: string }>> = {};
+
   let raf = 0;
   let visible = true;
   let last = 0;
@@ -273,6 +294,8 @@ function build(T: Three, el: HTMLElement, pose: 'angled' | 'flat', onSide: (s: S
     now.x += (rest.x + aim.x + tilt - now.x) * k;
     now.y += (rest.y + aim.y + drift + flip + spin - now.y) * k;
     card.rotation.set(now.x, now.y, now.z);
+    // Edge-on, half the card swings towards the camera. Step back so it stays in frame.
+    card.position.z = (-W / 2) * Math.max(0, Math.abs(Math.sin(now.y)) - 0.45) * 1.8;
     renderer.render(scene, camera);
     if (visible && !still) wake();
   };
@@ -302,14 +325,25 @@ function build(T: Three, el: HTMLElement, pose: 'angled' | 'flat', onSide: (s: S
 
   return {
     engrave(d, url) {
-      // Silver returns far more light than black, so it is exposed lower.
-      scene.environmentIntensity = d.finish === 'black' ? 0.6 : 0.34;
-      edge.color.set(d.finish === 'black' ? '#77787d' : '#d5d6da');
-      for (const f of faces)
+      // Pale metals return far more light than dark ones, so they are exposed lower.
+      scene.environmentIntensity = FINISHES[d.finish].light;
+      edge.color.set(FINISHES[d.finish].edge);
+      const look = d.finish + inkOf(d);
+      for (const f of faces) {
+        const prims = composeFace(d, f.side, url);
+        if (shown[f.side]?.prims === prims && shown[f.side]?.look === look) continue;
+        shown[f.side] = { prims, look };
         for (const l of f.layers) {
           drawFace(l.ctx, f.side, d, url, l.layer);
           l.tex.needsUpdate = true;
         }
+      }
+      wake();
+    },
+    twirl() {
+      // Tapping quickly shouldn't wind it up: one turn at a time.
+      if (still || held || rest.y + flip - now.y > Math.PI) return;
+      now.y -= Math.PI * 2;
       wake();
     },
     setSide(s) {

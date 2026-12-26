@@ -74,6 +74,8 @@ export interface User {
   name: string;
   email: string;
   slug: string;
+  /** Runs the shop: can open /admin. */
+  admin?: boolean;
 }
 
 export interface Lead {
@@ -92,3 +94,40 @@ export interface Stats {
   series: { day: string; view: number; click: number }[];
   topLinks: { target: string; count: number }[];
 }
+
+export type OrderStatus = 'awaiting_payment' | 'paid' | 'printing' | 'shipped' | 'delivered' | 'cancelled';
+
+export interface Delivery {
+  name: string;
+  phone: string;
+  line1: string;
+  line2: string;
+  city: string;
+  state: string;
+  pin: string;
+  country: string;
+}
+
+export interface Order {
+  number: string;
+  status: OrderStatus;
+  /** Frozen when the order was placed. */
+  design: CardDesign;
+  quantity: number;
+  /** Rupees for the whole order. 0 when no price was set. */
+  amount: number;
+  slug: string;
+  /** What the QR code opens. */
+  url: string;
+  email: string;
+  delivery: Delivery;
+  tracking: string;
+  createdAt: string;
+  paidAt?: string | null;
+  payment?: { provider: string; reference: string; amount: number; at: string } | null;
+  history: { status: OrderStatus; at: string; by?: string; note?: string }[];
+}
+
+/** Where to send someone to pay. Null until a payment provider is connected. */
+export type Payment = { url: string } | null;
+export interface OrderTerms { price: number; payOnline: boolean; maxQuantity: number }

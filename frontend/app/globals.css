@@ -26,12 +26,12 @@
 
 /* Fonts a profile owner can pick; loaded by <ProfileFonts/> only where a profile is shown. */
 :root {
-  --font-inter: 'Inter';
-  --font-playfair: 'Playfair Display';
-  --font-grotesk: 'Space Grotesk';
-  --font-cormorant: 'Cormorant Garamond';
-  --font-dmsans: 'DM Sans';
-  --font-manrope: 'Manrope';
+  --font-inter: 'Inter Variable';
+  --font-playfair: 'Playfair Display Variable';
+  --font-grotesk: 'Space Grotesk Variable';
+  --font-cormorant: 'Cormorant Garamond Variable';
+  --font-dmsans: 'DM Sans Variable';
+  --font-manrope: 'Manrope Variable';
 }
 
 html,
@@ -92,6 +92,36 @@ select:focus-visible {
   .panel {
     @apply rounded-2xl bg-panel;
   }
+}
+
+/* Sliders: a line and a round handle, in the page's own colours. */
+.slider {
+  @apply h-11 w-full cursor-pointer appearance-none bg-transparent;
+}
+.slider::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 3px;
+  background: rgb(var(--fg) / 0.2);
+}
+.slider::-moz-range-track {
+  height: 3px;
+  border-radius: 3px;
+  background: rgb(var(--fg) / 0.2);
+}
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -10.5px;
+  border-radius: 50%;
+  background: rgb(var(--fg));
+}
+.slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(var(--fg));
 }
 
 .no-scrollbar::-webkit-scrollbar {
